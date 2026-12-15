@@ -2,7 +2,7 @@ import Foundation
 import Security
 import SwiftUI
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -12,7 +12,9 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 actor CloudService {
-    fileprivate static let shared = CloudService()
+    fileprivate static let shared = CloudService(account: "watch-chat")
+    static let voice = CloudService(account: "watch-live")
+    private let account: String
 
     fileprivate struct Status: Sendable {
         let origin: String
@@ -41,7 +43,9 @@ actor CloudService {
     private struct Reply: Decodable { let text: String }
 
     private var active: URLSession?
-    private init() {}
+    private init(account: String) { self.account = account }
+
+    func voiceEnabled() -> Bool { account == "watch-live" && (try? read()?.enabled) == true }
 
     static func answer(_ request: RelayRequest) async throws -> String {
         try await shared.send(request)
@@ -95,7 +99,7 @@ actor CloudService {
     }
 
     private static func checkToken(_ value: String) throws {
-        let prefixes = ["sk-", "sk_", "gsk_", "xai-", "aiza", "hf_", "github_pat_", "ghp_"]
+        let prefixes = ["sk-", "sk_", "ek_", "gsk_", "xai-", "aiza", "hf_", "github_pat_", "ghp_"]
         let lower = value.lowercased()
         guard (32...256).contains(value.utf8.count),
               value.range(of: #"\A[A-Za-z0-9._~+/-]+=*\z"#, options: .regularExpression) != nil,
@@ -109,7 +113,7 @@ actor CloudService {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "de.lumi.studio.cloud",
-            kSecAttrAccount as String: "watch-chat",
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: false
         ]
     }
@@ -166,13 +170,41 @@ actor CloudService {
             throw RelayFailure("Dieser Beitrag ist zu lang. Bitte starte ein neues Gespräch.")
         }
 
+        let response = try await requestData(data, endpoint: endpoint, token: credentials.token)
+        guard let reply = try? JSONDecoder().decode(Reply.self, from: response),
+              reply.text.utf16.count <= 2400,
+              !reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw RelayFailure("Dein Dienst hat keine gültige Textantwort gesendet.")
+        }
+        return reply.text
+    }
+
+    /// Ask the private service only for a short-lived access credential. The
+    /// service never sees the microphone, captions, model history or device ID.
+    func liveAccess() async throws -> String {
+        guard account == "watch-live", let credentials = try read(), credentials.enabled else {
+            throw RelayFailure("Richte OpenAI Live in Lumi auf dem iPhone ein.")
+        }
+        try Self.checkToken(credentials.token)
+        let url = try Self.origin(credentials.origin).appending(path: "v1/live")
+        let data = try await requestData(Data("{}".utf8), endpoint: url, token: credentials.token)
+        struct Access: Decodable { let value: String }
+        guard let result = try? JSONDecoder().decode(Access.self, from: data),
+              result.value.hasPrefix("ek_"), (12...4096).contains(result.value.utf8.count),
+              result.value.range(of: #"\Aek_[A-Za-z0-9._~+/-]{9,}=*\z"#, options: .regularExpression) != nil else {
+            throw RelayFailure("Der Dienst hat keine gültige Live-Freigabe gesendet.")
+        }
+        return result.value
+    }
+
+    private func requestData(_ data: Data, endpoint: URL, token: String) async throws -> Data {
         var post = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
         post.httpMethod = "POST"
         post.httpBody = data
         post.setValue("application/json", forHTTPHeaderField: "Content-Type")
         post.setValue("application/json", forHTTPHeaderField: "Accept")
         post.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        post.setValue("Bearer \(credentials.token)", forHTTPHeaderField: "Authorization")
+        post.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -205,12 +237,7 @@ actor CloudService {
             }
             try Task.checkCancellation()
             guard active === session else { throw CancellationError() }
-            guard let reply = try? JSONDecoder().decode(Reply.self, from: data),
-                  reply.text.utf16.count <= 2400,
-                  !reply.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw RelayFailure("Dein Dienst hat keine gültige Textantwort gesendet.")
-            }
-            return reply.text
+            return data
         } catch let failure as RelayFailure {
             throw failure
         } catch {
@@ -224,6 +251,8 @@ actor CloudService {
 }
 
 struct CloudSettings: View {
+    var liveRelay: PhoneRelay? = nil
+    private var voice: Bool { liveRelay != nil }
     @State private var status: CloudService.Status?
     @State private var origin = ""
     @State private var token = ""
@@ -234,20 +263,26 @@ struct CloudSettings: View {
     var body: some View {
         Form {
             Section {
-                Label("Claude über deinen Dienst", systemImage: "cloud")
-                    .font(.headline)
-                Text("Wenn du auf der Watch „Claude“ wählst, gehen dein Text und bis zu acht vorherige Beiträge über deinen Dienst an Claude. Aufnahmen und Übersetzungen bleiben lokal.")
-                    .font(.subheadline)
+                if voice {
+                    Label("OpenAI Live", systemImage: "waveform").font(.headline)
+                    Text("Nur wenn du auf der Watch „Mit OpenAI starten“ wählst, sendet dieses iPhone den laufenden Mikrofonton an OpenAI. Die Antwort kommt als KI-Stimme zurück. Es fallen API-Kosten an. Dein ChatGPT-Abo genügt dafür nicht.")
+                    Text("Dein eigener Dienst stellt den kurzlebigen Zugang aus. Den OpenAI-Schlüssel legst du nur dort ab. Die lokale Variante braucht diesen Zugang nicht.")
+                    Link("Anleitung für den Live-Dienst", destination: URL(string: "https://github.com/GodModeAI2025/MyAssistant/blob/main/Service/LIVE.md")!)
+                } else {
+                    Label("Claude über deinen Dienst", systemImage: "cloud").font(.headline)
+                    Text("Wenn du auf der Watch „Claude“ wählst, gehen dein Text und bis zu acht vorherige Beiträge über deinen Dienst an Claude. In diesem Modus bleiben Aufnahmen und Übersetzungen lokal.")
+                        .font(.subheadline)
+                }
             }
             if let status {
                 Section {
                     LabeledContent("Server", value: status.origin)
-                    Toggle("Cloud-Chat freigeben", isOn: Binding(
+                    Toggle(voice ? "OpenAI Live freigeben" : "Cloud-Chat freigeben", isOn: Binding(
                         get: { status.enabled },
                         set: { update(.enable($0)) }
                     ))
                 } footer: {
-                    Text("Die Watch wechselt nie automatisch in den Cloud-Chat.")
+                    Text(voice ? "Jedes Gespräch mit OpenAI startest du ausdrücklich auf der Uhr." : "Die Watch wechselt nie automatisch in den Cloud-Chat.")
                 }
             }
             Section {
@@ -284,7 +319,7 @@ struct CloudSettings: View {
             }
         }
         .disabled(working)
-        .navigationTitle("Cloud-Dienst")
+        .navigationTitle(voice ? "OpenAI Live" : "Cloud-Dienst")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { update(.load) }
         .onDisappear { token = "" }
@@ -297,7 +332,9 @@ struct CloudSettings: View {
         Task {
             defer { working = false }
             do {
-                status = try await CloudService.shared.configure(change)
+                let service = voice ? CloudService.voice : CloudService.shared
+                status = try await service.configure(change)
+                liveRelay?.setLiveAccess(status?.enabled == true)
                 origin = ""
                 token = ""
             } catch {

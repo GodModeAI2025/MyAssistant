@@ -19,6 +19,75 @@ const chat = { text: 'Und Italien? ', history: [
   { user: false, text: 'Paris' }
 ] };
 const authorization = 'Bearer ' + env.LUMI_SERVICE_TOKEN;
+const liveEnv = {
+  LUMI_MODE: 'live',
+  LUMI_LIVE_TOKEN: randomBytes(32).toString('base64url'),
+  OPENAI_API_KEY: randomBytes(32).toString('base64url')
+};
+const openLive = {
+  url: '/v1/live', body: {}, headers: {authorization: 'Bearer ' + liveEnv.LUMI_LIVE_TOKEN}
+};
+
+test('Live authorizes a separate device token, requires a server key and rejects mixed credentials', () => {
+  for (const override of [{LUMI_MODE:'other'}, {LUMI_LIVE_TOKEN:''}, {OPENAI_API_KEY:''},
+    {LUMI_LIVE_TOKEN:liveEnv.OPENAI_API_KEY}, {LUMI_SERVICE_TOKEN:liveEnv.LUMI_LIVE_TOKEN},
+    {LUMI_LIVE_TOKEN:'sk-' + randomBytes(32).toString('hex')},
+    {LUMI_LIVE_TOKEN:'ek_' + randomBytes(32).toString('hex')}]) {
+    assert.throws(() => configuration({ ...liveEnv, ...override }));
+  }
+  assert.equal(configuration(liveEnv).port,8788);
+});
+
+test('Only authenticated, empty, live-only requests can issue an access credential', async () => {
+  let calls = 0;
+  const live = handler(configuration(liveEnv), async () => { calls++; });
+  const chatOnly = handler(configuration(env), async () => { calls++; });
+  for (const [options, status] of [
+    [{url:'/v1/chat'},404], [{method:'GET'},405], [{headers:{authorization}},401],
+    [{body:{model:'custom'}},400], [{body:{name:'hello'}},400],
+    [{body:[]},400], [{raw:' '.repeat(33)},413]
+  ]) {
+    assert.equal((await invoke(live, {...openLive,...options}).done).status,status);
+  }
+  assert.equal((await invoke(chatOnly, openLive).done).status,404);
+  assert.equal(calls,0);
+});
+
+test('Live returns only a short-lived access value, never the upstream response or long-lived token', async () => {
+  const value = 'ek_' + randomBytes(32).toString('base64url');
+  let request;
+  const handle = handler(configuration({...liveEnv,LUMI_DAILY_LIMIT:1}), async (url, options) => {
+    request = {url,options};
+    return Response.json({value, session:{secrets:'not returned'}});
+  });
+  const res = await invoke(handle, openLive).done;
+  assert.equal(res.status,200);
+  assert.deepEqual(res.body,{value});
+  assert.equal(res.headers['Cache-Control'],'no-store');
+  assert.equal(request.url,'https://api.openai.com/v1/realtime/client_secrets');
+  assert.equal(request.options.redirect,'error');
+  assert.equal(request.options.headers.authorization,'Bearer ' + liveEnv.OPENAI_API_KEY);
+  assert.match(request.options.headers['OpenAI-Safety-Identifier'],/^[0-9a-f]{64}$/);
+  assert.deepEqual(JSON.parse(request.options.body),{
+    expires_after:{anchor:'created_at',seconds:60},session:{type:'realtime',model:'gpt-realtime-2.1'}
+  });
+  assert.ok(!JSON.stringify(request.options).includes(liveEnv.LUMI_LIVE_TOKEN));
+  assert.equal((await invoke(handle, openLive).done).status,429);
+});
+
+test('Malformed or failed Live replies do not disclose the provider response', async () => {
+  for (const upstream of [
+    Response.json({value:liveEnv.OPENAI_API_KEY}),
+    Response.json({value:'ek_invalid\\nheader'}),
+    Response.json({value:'ek_invalid\nheader'}),
+    new Response('private failure',{status:401})
+  ]) {
+    const handle = handler(configuration(liveEnv), async () => upstream);
+    const res = await invoke(handle, openLive).done;
+    assert.equal(res.status,502);
+    assert.deepEqual(Object.keys(res.body),['error']);
+  }
+});
 
 function invoke(handle, overrides = {}) {
   const request = Object.assign(Readable.from([Buffer.from(overrides.raw ?? JSON.stringify(overrides.body ?? chat))]), {

@@ -1,5 +1,7 @@
 # Lumi mit Claude verbinden
 
+Für Sprache über OpenAI gibt es eine [eigene Anleitung für OpenAI Live](LIVE.md). Die beiden Betriebsarten nutzen getrennte Zugänge, Endpunkte und Prozesse. Der lokale Modus braucht keinen Dienst.
+
 Das optionale Relay benötigt Node.js ab Version 22 und keine npm-Pakete. Es sendet die aktuelle Texteingabe und den mitgelieferten Verlauf an Anthropic. Audio bleibt außerhalb des Dienstes. Das Relay speichert keine Gespräche und protokolliert weder Inhalte noch Zugangsdaten. Anthropic verarbeitet die übermittelten Texte nach den Bedingungen des verwendeten Kontos.
 
 ## Einrichten

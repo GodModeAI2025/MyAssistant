@@ -1,0 +1,632 @@
+import AVFoundation
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class VoiceCall {
+    enum Phase { case off, permission, connecting, listening, hearing, transcribing, thinking, speaking }
+
+    @ObservationIgnored weak var studio: Studio?
+    @ObservationIgnored private let sound = LiveSound()
+    @ObservationIgnored private var channel: LiveChannel?
+    @ObservationIgnored private var sessionID: UUID?
+    @ObservationIgnored private var turn: UUID?
+    @ObservationIgnored private var permission: Task<Void, Never>?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var warmup: Task<Void, Never>?
+    @ObservationIgnored private var model = WatchModel()
+    @ObservationIgnored private var gate = LiveGate()
+    @ObservationIgnored private var gateHold = 0
+    @ObservationIgnored private var buffer = Data()
+    @ObservationIgnored private var assistant = WatchAssistant()
+    @ObservationIgnored private var routing = AnswerRouting()
+    @ObservationIgnored private var history: [RelayMessage] = []
+    @ObservationIgnored private var pendingHistory: [RelayMessage] = []
+    @ObservationIgnored private var phrases: [String] = []
+    @ObservationIgnored private var opener: String?
+    @ObservationIgnored private var rendering = false
+    @ObservationIgnored private var finalized = false
+    @ObservationIgnored private var started = ContinuousClock.now
+    @ObservationIgnored private var lastActivity = ContinuousClock.now
+    @ObservationIgnored private var lastInput = ContinuousClock.now
+    @ObservationIgnored private var preference = 0
+    @ObservationIgnored private var pause = 680
+    @ObservationIgnored private var devices: AnswerDevice = .watch
+    @ObservationIgnored private var interruptedTurn: UUID?
+    @ObservationIgnored private var remoteInput = LiveRemoteInput()
+
+    private(set) var route: LiveRoute = .local
+    private(set) var phase: Phase = .off
+    private(set) var echoControl = false
+    private(set) var muted = false
+    private(set) var issue: String?
+    private(set) var inputText = ""
+    private(set) var reply = ""
+    @ObservationIgnored private var source = ""
+    private(set) var level = 0.0
+    @ObservationIgnored private var timing: TurnTiming?
+    private(set) var lastOutput: (timing: TurnTiming, source: String)?
+    private(set) var motionStart = Date.now
+    private(set) var pose: Pose = .idle
+    private(set) var variant = 0
+    private(set) var scene: Performance?
+    private(set) var language: TravelLanguage?
+    private(set) var fromGerman = true
+
+    var active: Bool { phase != .off }
+    var connecting: Bool { phase == .permission || phase == .connecting }
+    var microphoneActive: Bool { active && !connecting && !muted && (echoControl || phase != .speaking) }
+    var responseActive: Bool { phase == .thinking || phase == .speaking || phase == .transcribing || scene != nil }
+    var incomingLanguage: String { fromGerman ? "de-DE" : language?.localeID ?? "de-DE" }
+    private var outgoingLanguage: String { fromGerman ? language?.localeID ?? "de-DE" : "de-DE" }
+    var direction: String? {
+        guard let language else { return nil }
+        return fromGerman ? "DE → \(language.rawValue)" : "\(language.rawValue) → DE"
+    }
+    var label: String {
+        switch phase {
+        case .off: return "Lumi Live"
+        case .permission: return "Mikrofon"
+        case .connecting: return "Verbinde"
+        case .listening: return muted ? "Stumm" : direction ?? "Höre zu"
+        case .hearing: return direction ?? "Ganz Ohr"
+        case .transcribing: return "Erkenne"
+        case .thinking: return language != nil ? "Übersetze" : "Überlege"
+        case .speaking: return "Spreche"
+        }
+    }
+
+    var caption: String {
+        if let scene { return scene.title }
+        if phase == .hearing || phase == .transcribing { return inputText }
+        if !reply.isEmpty { return reply }
+        return inputText
+    }
+
+    var mouth: Double { phase == .speaking ? sound.amplitude : 0 }
+
+    var modelHint: String? {
+        guard language == nil, let talk = studio?.conversation else { return nil }
+        let link = talk.relay
+        let target = AnswerRouting().resolve(talk.device, phone: link.availability)
+        if target == .phone {
+            return link.phoneModelReady == true ? nil :
+                "Für freie Fragen braucht das iPhone Apple Intelligence. Befehle funktionieren schon jetzt."
+        }
+        guard !link.installer.ready else { return nil }
+        if link.phoneModelReady == true {
+            return "Befehle sind bereit. Für freie Fragen wähle unter „KI-Modell“ die Option „Automatisch“."
+        }
+        return WatchWeights.supported
+            ? "Befehle sind bereit. Installiere für freie Fragen LFM2.5 unter „KI-Modell“."
+            : "Befehle sind bereit. Freie Fragen brauchen ein iPhone mit Apple Intelligence."
+    }
+
+    func prepare(language: TravelLanguage?, fromGerman: Bool = true) {
+        end()
+        self.language = language
+        self.fromGerman = fromGerman
+        issue = nil
+        lastOutput = nil
+        timing = nil
+        source = ""
+    }
+
+    func swap() {
+        guard !active, language != nil else { return }
+        fromGerman.toggle()
+    }
+
+    func reason(_ choice: LiveRoute) -> String? {
+        guard let studio else { return "Öffne Lumi bitte erneut." }
+        let link = studio.conversation.relay
+        if !link.installed || !link.connected { return "Öffne Lumi auf dem gekoppelten iPhone." }
+        if !link.availability.maySend { return "Schalte in Lumi auf dem iPhone die Watch-Verbindung ein." }
+        if !link.supportsLive { return "Öffne die neueste Lumi-Version auf beiden Geräten." }
+        if choice == .openAI {
+            if language != nil { return "Für den Dolmetscher verwende Live lokal." }
+            if !link.openAIEnabled { return "Richte OpenAI Live in Lumi auf dem iPhone ein." }
+        } else {
+            if let reason = link.recordingProblem(language: incomingLanguage) { return reason }
+            if language != nil, let reason = link.recordingProblem(language: outgoingLanguage) { return reason }
+        }
+        return studio.audible ? nil : "Schalte für Live den Ton ein."
+    }
+
+    func start(_ choice: LiveRoute) {
+        guard let studio, studio.foreground, studio.sheet == .voice, !active else { return }
+        let link = studio.conversation.relay
+        link.update()
+        if let reason = reason(choice) { issue = reason; return }
+        let id = UUID()
+        sessionID = id
+        issue = nil
+        timing = nil
+        lastOutput = nil
+        devices = studio.conversation.device
+        route = choice
+        source = choice == .openAI ? "OpenAI" : language != nil ? "Lokal" : devices.name
+        preference = UserDefaults.standard.integer(forKey: "speech.pause")
+        phase = .permission
+        permission = Task { [weak self] in
+            let granted = await AVAudioApplication.requestRecordPermission()
+            guard let self, self.sessionID == id, !Task.isCancelled else { return }
+            if !granted { self.end("Bitte erlaube Lumi den Mikrofonzugriff in den Einstellungen."); return }
+            guard self.studio?.foreground == true, self.studio?.sheet == .voice else { self.end(); return }
+            self.connect(id)
+        }
+    }
+
+    private func connect(_ id: UUID) {
+        guard let studio, studio.audible else { end(); return }
+        phase = .connecting
+        started = .now
+        lastActivity = .now
+        let transport = LiveChannel(id: id, route: route) { [weak self] reason in
+            if self?.sessionID == id { self?.end(reason) }
+        }
+        channel = transport
+        studio.conversation.relay.receiveLive = { [weak self] packet in
+            guard let self, self.sessionID == id, self.channel?.take(packet) == true else { return false }
+            self.handle(packet)
+            return true
+        }
+        timer = Task { [weak self] in
+            var tick = 0
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, self.sessionID == id else { return }
+                tick += 1
+                self.watchdog(heartbeat: tick.isMultiple(of: 3))
+            }
+        }
+        if route == .local { transport.post(.local, text: incomingLanguage) }
+        else { transport.post(.openAI, text: studio.animal.rawValue) }
+    }
+
+    private func watchdog(heartbeat: Bool) {
+        guard let studio, studio.foreground, studio.audible, studio.sheet == .voice else { end(); return }
+        let link = studio.conversation.relay
+        guard channel?.healthy == true, link.availability.maySend, route == .local || link.openAIEnabled else {
+            end("Die Verbindung wurde beendet. Öffne Lumi auf dem iPhone.")
+            return
+        }
+        if ProcessInfo.processInfo.thermalState == .critical {
+            end("Die Uhr ist zu warm. Bitte lass sie kurz abkühlen.")
+            return
+        }
+        let elapsed = started.duration(to: .now)
+        let idle = lastActivity.duration(to: .now)
+        if elapsed >= .seconds(600) { end("Zehn Minuten sind vorbei. Du kannst neu starten."); return }
+        if connecting && elapsed > .seconds(route == .local ? 9 : 22) {
+            end("Keine Verbindung. Öffne Lumi auf dem iPhone und starte erneut.")
+            return
+        }
+        if !connecting && lastInput.duration(to: .now) > .seconds(4) && !muted {
+            end("Das Mikrofon liefert gerade kein Signal. Bitte starte erneut.")
+            return
+        }
+        if phase == .listening && idle >= .seconds(30) {
+            end("Nach 30 Sekunden Pause ist das Mikrofon aus.")
+            return
+        }
+        if (phase == .transcribing && idle > .seconds(8)) || idle > .seconds(60) {
+            end("Die Antwort dauert zu lange. Bitte starte erneut.")
+            return
+        }
+        if heartbeat { channel?.post(.ping) }
+    }
+
+    private func beginSound() {
+        guard phase == .connecting, let id = sessionID, studio?.foreground == true else { return }
+        do {
+            try sound.start(rate: route == .local ? 16_000 : 24_000) { [weak self] frame, power in
+                guard let self, self.sessionID == id else { return }
+                self.observe(frame, power: power)
+            } onFailure: { [weak self] error in
+                if self?.sessionID == id { self?.end(error) }
+            }
+            echoControl = sound.hasEchoControl
+            lastInput = .now
+            listen()
+        } catch { end("Der Live-Ton ist nicht verfügbar. Versuche „Ein Satz“ im Gespräch.") }
+    }
+
+    private func animate(_ value: Pose) {
+        if value.hasFrames { variant = (variant + Int.random(in: 1...2)) % 3 }
+        motionStart = .now
+        pose = value
+    }
+
+    private func listen() {
+        guard active else { return }
+        lastActivity = .now
+        phase = .listening
+        animate(muted ? .idle : .listen)
+        level = 0
+    }
+
+    private func observe(_ frame: Data, power: Double) {
+        lastInput = .now
+        guard !muted, !connecting, active else { return }
+        if sound.outputPlaying && !echoControl {
+            gateHold = 4
+            gate.clear()
+            buffer.removeAll(keepingCapacity: true)
+            return
+        }
+        if gateHold > 0 { gateHold -= 1; return }
+        if phase == .hearing || phase == .listening {
+            let next = min(1, max(0, (power + 54) / 44))
+            if abs(next - level) > 0.035 { level = level * 0.42 + next * 0.58 }
+        }
+        if route == .openAI {
+            guard let id = sessionID else { return }
+            buffer.append(frame)
+            if buffer.count >= frame.count * 3 {
+                channel?.post(.input, turn: id, text: "de-DE", payload: buffer)
+                buffer = Data()
+            }
+            return
+        }
+        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause)
+        if event.starts {
+            cancelTurn()
+            let id = UUID()
+            turn = id
+            phase = .hearing
+            pause = LivePhrasing.pauseMilliseconds("", preference: preference)
+            animate(.listen)
+            if language == nil, let link = studio?.conversation.relay, link.installer.ready,
+               routing.resolve(devices, phone: link.availability) == .watch {
+                let model = model
+                warmup = Task { await model.prepareForSpeech() }
+            }
+        }
+        guard let turn else { return }
+        if event.cutShort {
+            channel?.post(.discard, turn: turn)
+            end("Bitte sprich in kürzeren Abschnitten. Der letzte Satz wurde verworfen.")
+            return
+        }
+        if let packet = event.send {
+            channel?.post(.input, turn: turn, text: incomingLanguage, payload: packet)
+            lastActivity = .now
+        }
+        if event.ends, active {
+            timing = TurnTiming(spoken: true)
+            timing?.detectionDelay = event.trailing
+            phase = .transcribing
+            animate(.read)
+            level = 0
+            channel?.post(.commit, turn: turn)
+        }
+    }
+
+    private func handle(_ packet: LivePacket) {
+        switch packet.event {
+        case .ready: beginSound()
+        case .problem: end(packet.text)
+        case .partial where packet.turn == turn && phase == .hearing:
+            inputText = packet.text
+            pause = LivePhrasing.pauseMilliseconds(inputText, preference: preference)
+        case .empty where packet.turn == turn:
+            gate.clear()
+            cancelTurn()
+            listen()
+        case .recognized where packet.turn == turn && phase == .transcribing:
+            guard let id = turn else { return }
+            if LivePhrasing.endsSession(packet.text) { end("Gespräch beendet."); return }
+            if let elapsed = timing?.elapsed { timing?.transcript = elapsed }
+            inputText = packet.text
+            lastActivity = .now
+            respond(to: inputText, id: id)
+        case .onset:
+            // Server VAD has already cancelled generation. The watch knows
+            // how much of the item was played and can trim the rest.
+            if let interrupted = packet.turn, interruptedTurn != interrupted {
+                channel?.post(.interrupt, turn: interrupted,
+                              milliseconds: interrupted == turn ? sound.milliseconds : 0)
+            }
+            guard active else { return }
+            cancelTurn()
+            remoteInput.onset(muted: muted)
+            if muted { listen(); return }
+            phase = .hearing
+            lastActivity = .now
+            animate(.listen)
+        case .waiting:
+            guard remoteInput.acceptsResponse, phase != .speaking else { return }
+            timing = TurnTiming(spoken: true)
+            phase = .thinking
+            lastActivity = .now
+            animate(.think)
+        case .response:
+            guard let id = packet.turn else { return }
+            guard remoteInput.acceptsResponse else {
+                interruptedTurn = id
+                channel?.post(.interrupt, turn: id)
+                return
+            }
+            cancelTurn()
+            turn = id
+            phase = .thinking
+            lastActivity = .now
+            animate(.think)
+        case .caption where packet.turn == turn:
+            timing?.markText()
+            reply = packet.text
+        case .output where packet.turn == turn:
+            guard let bytes = packet.payload else { return }
+            do {
+                try sound.play(bytes)
+                didStartSpeaking()
+            } catch { end(error.localizedDescription) }
+        case .finished where packet.turn == turn:
+            if let elapsed = timing?.elapsed { timing?.fullText = elapsed }
+            guard let id = turn else { return }
+            sound.whenDrained { [weak self] in
+                guard let self, self.turn == id else { return }
+                self.channel?.post(.played, turn: id)
+                self.didFinishSpeaking()
+            }
+        default: break
+        }
+    }
+
+    private func respond(to text: String, id: UUID) {
+        guard let studio, let channel, channel.healthy else { end("Verbindung unterbrochen."); return }
+        let link = studio.conversation.relay
+        phase = .thinking
+        let request: RelayRequest
+        if let language {
+            source = "Watch"
+            animate(.read)
+            if let phrase = language.knownPhrase(text, fromGerman: fromGerman) {
+                deliver(phrase.translated)
+                return
+            }
+            source = "iPhone"
+            request = RelayRequest(kind: .translate, text: text, source: incomingLanguage, target: outgoingLanguage)
+        } else {
+            if let performance = Performance.requested(by: text) {
+                variant = (variant + Int.random(in: 1...2)) % 3
+                scene = performance
+                source = "Watch"
+                animate(.idle)
+                work = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(performance.duration)) } catch { return }
+                    guard let self, self.turn == id else { return }
+                    self.scene = nil
+                    self.didFinishSpeaking()
+                }
+                return
+            }
+            var cards = studio.cards
+            if let result = assistant.answer(text, cards: &cards, animal: studio.animal) {
+                if cards != studio.cards { studio.cards = cards }
+                source = "Watch"
+                animate(result.pose)
+                deliver(result.text)
+                return
+            }
+            animate(Act.working(on: text).pose)
+            if routing.begin(devices, phone: link.availability) == .watch {
+                guard WatchWeights.supported, link.installer.ready else {
+                    end("Für freie Fragen wähle das iPhone unter „KI-Modell“ oder installiere LFM2.5 auf einer unterstützten Uhr.")
+                    return
+                }
+                source = "Watch · LFM2.5"
+                let engine = model
+                let prior = history
+                work = Task { [weak self] in
+                    do {
+                        let response = try await engine.answer(text, history: prior) { [weak self] state in
+                            guard let self, self.turn == id else { return }
+                            if case .partial(let fragment) = state {
+                                self.timing?.markText()
+                                self.reply = fragment
+                            }
+                        }
+                        guard let self, self.turn == id, !Task.isCancelled else { return }
+                        self.deliver(response, question: text)
+                    } catch {
+                        guard let self, self.turn == id, !Task.isCancelled else { return }
+                        self.end(error.localizedDescription)
+                    }
+                }
+                return
+            }
+            source = "iPhone"
+            request = RelayRequest(kind: .chat, text: text, history: history)
+        }
+        work = Task { [weak self] in
+            do {
+                let response = try await link.ask(request) { [weak self] sentence in
+                    guard let self, self.turn == id, self.opener == nil, !sentence.isEmpty else { return }
+                    self.timing?.markText()
+                    self.reply = sentence
+                    self.opener = sentence
+                    self.phrases.append(sentence)
+                    self.speakNext()
+                }
+                guard let self, self.turn == id, !Task.isCancelled else { return }
+                self.deliver(response, question: request.kind == .chat ? text : nil)
+            } catch {
+                guard let self, self.turn == id, !Task.isCancelled else { return }
+                self.end(error.localizedDescription)
+            }
+        }
+    }
+
+    private func deliver(_ text: String, question: String? = nil) {
+        timing?.markText()
+        if let elapsed = timing?.elapsed { timing?.fullText = elapsed }
+        reply = text
+        if let question {
+            pendingHistory = [RelayMessage(user: true, text: question),
+                              RelayMessage(user: false, text: String(text.prefix(1200)))]
+        }
+        var rest = text
+        if let opener {
+            guard text.hasPrefix(opener) else {
+                // A revised opening must never be spoken twice.
+                end("Die Antwort wurde korrigiert. Bitte frag noch einmal.")
+                return
+            }
+            rest = text.dropFirst(opener.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if !rest.isEmpty { phrases.append(rest) }
+        finalized = true
+        speakNext()
+    }
+
+    private func speakNext() {
+        guard let id = turn, !rendering else { return }
+        if !phrases.isEmpty {
+            rendering = true
+            sound.synthesize(phrases.removeFirst(), language: outgoingLanguage) { [weak self] in
+                guard let self, self.turn == id else { return }
+                self.didStartSpeaking()
+            } rendered: { [weak self] in
+                guard let self, self.turn == id else { return }
+                self.rendering = false
+                self.speakNext()
+            }
+        } else if finalized {
+            sound.whenDrained { [weak self] in
+                if self?.turn == id { self?.didFinishSpeaking() }
+            }
+        }
+    }
+
+    private func didStartSpeaking() {
+        lastActivity = .now
+        guard phase != .speaking else { return }
+        timing?.markVoice()
+        // A later stop command, empty turn or interruption must not replace
+        // the most recent measurement with a turn that had no output.
+        if let timing { lastOutput = (timing, source) }
+        phase = .speaking
+        level = 0
+        animate(.speak)
+    }
+
+    private func didFinishSpeaking() {
+        guard active else { return }
+        if !pendingHistory.isEmpty {
+            history = Array((history + pendingHistory).suffix(devices == .watch ? 4 : 8))
+            pendingHistory = []
+        }
+        if language != nil { fromGerman.toggle() }
+        turn = nil
+        finalized = false
+        rendering = false
+        opener = nil
+        listen()
+    }
+
+    func toggleMute() {
+        guard active, !connecting else { return }
+        muted.toggle()
+        sound.muteInput(muted)
+        gate.clear()
+        buffer = Data()
+        level = 0
+        lastActivity = .now
+        lastInput = .now
+        if muted && route == .openAI {
+            channel?.post(.discard)
+            if phase == .hearing || phase == .listening { remoteInput.discard() }
+        }
+        if muted, phase == .hearing || phase == .transcribing {
+            if route == .local { channel?.post(.discard, turn: turn) }
+            cancelTurn()
+            listen()
+        } else if phase == .listening {
+            animate(muted ? .idle : .listen)
+        }
+    }
+
+    func interrupt() {
+        guard active, responseActive else { return }
+        if route == .openAI {
+            remoteInput.discard()
+            if let turn {
+                interruptedTurn = turn
+                channel?.post(.interrupt, turn: turn, milliseconds: sound.milliseconds)
+            }
+        } else if route == .local, phase == .transcribing {
+            channel?.post(.discard, turn: turn)
+        }
+        cancelTurn()
+        listen()
+    }
+
+    private func cancelTurn() {
+        turn = nil
+        work?.cancel()
+        work = nil
+        warmup?.cancel()
+        warmup = nil
+        sound.cancelOutput()
+        studio?.conversation.relay.cancel()
+        pendingHistory = []
+        inputText = ""
+        reply = ""
+        phrases.removeAll()
+        opener = nil
+        rendering = false
+        finalized = false
+        scene = nil
+    }
+
+    func end(_ message: String? = nil) {
+        let hadSession = sessionID != nil
+        sessionID = nil
+        permission?.cancel()
+        permission = nil
+        timer?.cancel()
+        timer = nil
+        if hadSession {
+            studio?.conversation.relay.receiveLive = nil
+            channel?.post(.close)
+            channel = nil
+            cancelTurn()
+            sound.stop()
+            let previous = model
+            model = WatchModel()
+            Task { await previous.release() }
+        }
+        gate = LiveGate()
+        gateHold = 0
+        buffer = Data()
+        history.removeAll()
+        timing = nil
+        assistant = WatchAssistant()
+        routing.reset()
+        interruptedTurn = nil
+        remoteInput = LiveRemoteInput()
+        echoControl = false
+        muted = false
+        level = 0
+        phase = .off
+        animate(.idle)
+        issue = message
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// Preview only. No session identifier, permission request, input or output.
+    static func layoutSample(speaking: Bool) -> VoiceCall {
+        let call = VoiceCall()
+        call.echoControl = true
+        call.phase = speaking ? .speaking : .hearing
+        call.pose = speaking ? .speak : .listen
+        call.inputText = "Was muss ich noch für London einpacken?"
+        call.reply = speaking ? "Dein Ladekabel und der Adapter fehlen noch." : ""
+        call.level = 0.6
+        return call
+    }
+    #endif
+}

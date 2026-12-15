@@ -4,6 +4,15 @@ import SwiftUI
 import Translation
 import UIKit
 
+private extension Color {
+    /// Keep actionable text legible on white grouped rows as well as dark ones.
+    static let lumiTint = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.39, green: 0.89, blue: 0.84, alpha: 1)
+            : UIColor(red: 0.0, green: 0.39, blue: 0.37, alpha: 1)
+    })
+}
+
 @main
 struct LumiPhoneApp: App {
     @State private var device: OnDevice
@@ -20,7 +29,7 @@ struct LumiPhoneApp: App {
             NavigationStack {
                 PhoneHome(device: device, relay: relay)
             }
-            .tint(.teal)
+            .tint(Color.lumiTint)
         }
     }
 }
@@ -51,6 +60,13 @@ private struct PhoneHome: View {
             Section {
                 WatchStatus(relay: relay)
                 Toggle("Watch-Verbindung", isOn: $relay.enabled)
+                NavigationLink {
+                    LiveSetup(device: device, relay: relay)
+                } label: {
+                    Label("Lumi Live", systemImage: "waveform")
+                        .badge(relay.live.route == nil ? "" : "Aktiv")
+                }
+                .accessibilityIdentifier("live-setup")
                 if relay.enabled { PhoneModelSetup(relay: relay) }
                 NavigationLink {
                     DraftForWatch(relay: relay)
@@ -72,13 +88,18 @@ private struct PhoneHome: View {
                     Text(device.chatProblem ?? "Lokaler Chat ist bereit")
                 } icon: {
                     Image(systemName: device.chatProblem == nil ? "checkmark.circle.fill" : "info.circle")
-                        .foregroundStyle(device.chatProblem == nil ? Color.teal : Color.secondary)
+                        .foregroundStyle(device.chatProblem == nil ? Color.lumiTint : Color.secondary)
                 }
                 .font(.subheadline)
             }
             SpeechSettings(device: device)
             LanguagePacks()
             Section("Optional") {
+                NavigationLink {
+                    CloudSettings(liveRelay: relay)
+                } label: {
+                    Label("OpenAI Live", systemImage: "waveform.circle")
+                }
                 NavigationLink {
                     CloudSettings()
                 } label: {
@@ -89,9 +110,15 @@ private struct PhoneHome: View {
         .navigationTitle("Lumi")
         .onChange(of: device.speechLanguages) { relay.publishAvailability() }
         .onChange(of: device.chatProblem) { relay.publishAvailability() }
+        .onChange(of: device.permission) {
+            if device.permission != .authorized, relay.live.route == .local {
+                relay.live.close("Die Spracherkennung wurde auf dem iPhone ausgeschaltet.")
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 device.refresh()
+                relay.refreshLiveAccess()
                 relay.publishAvailability()
             }
         }
@@ -104,7 +131,7 @@ private struct PhoneModelSetup: View {
     var body: some View {
         if relay.modelReady {
             Label("LFM2.5 auf der Watch bereit", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.teal)
+                .foregroundStyle(Color.lumiTint)
         } else if relay.watchModel == "unsupported" {
             Text("Auf dieser Watch laufen lokale Befehle. Wähle auf der Uhr für freie Fragen das iPhone.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -132,6 +159,7 @@ private struct WatchStatus: View {
 
     private var detail: String {
         if !relay.enabled { return "Verbindung ausgeschaltet" }
+        if let mode = relay.live.route { return mode == .local ? "Lumi Live · Lokal" : "Lumi Live · OpenAI" }
         if relay.busy { return "Lumi bearbeitet eine Anfrage …" }
         return relay.connected ? "Jetzt erreichbar" : "Öffne Lumi auf deiner Watch."
     }
@@ -164,6 +192,46 @@ private struct WatchStatus: View {
     }
 }
 
+private struct LiveSetup: View {
+    let device: OnDevice
+    @Bindable var relay: PhoneRelay
+
+    var body: some View {
+        List {
+            Section {
+                Toggle("Watch-Verbindung", isOn: $relay.enabled)
+                Label(device.speechLanguages.contains(.german) ? "Deutsch ist bereit" : "Deutsch noch nicht bereit",
+                      systemImage: device.speechLanguages.contains(.german) ? "checkmark.circle.fill" : "info.circle")
+                    .foregroundStyle(device.speechLanguages.contains(.german) ? Color.lumiTint : .secondary)
+                if relay.live.route != nil {
+                    Button("Live auf der Uhr beenden", role: .destructive) {
+                        relay.live.close("Gespräch auf dem iPhone beendet.")
+                    }
+                }
+            } header: {
+                Text("Mit der Uhr sprechen")
+            } footer: {
+                Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
+            }
+            SpeechSettings(device: device)
+            Section("Antworten") {
+                Text("Für freie Fragen wählst du auf der Uhr unter „KI-Modell“ die Apple Watch mit installiertem LFM2.5 oder ein unterstütztes iPhone mit Apple Intelligence. Für „Wie geht’s dir?“ oder „Was sind fünfzehn Prozent von achtzig?“ brauchst du kein zusätzliches Modell.")
+                Text("Du kannst Lumi bei aktivem Echofilter ins Wort fallen. Tippe auf die Figur, um eine Antwort sofort abzubrechen. Beim Absenken der Uhr endet Live.")
+            }
+            Section {
+                NavigationLink {
+                    CloudSettings(liveRelay: relay)
+                } label: {
+                    Label("OpenAI Live", systemImage: "cloud")
+                }
+            } footer: {
+                Text("Optional. Dabei wird Sprache über das Internet verarbeitet. Der lokale Modus wechselt nie von selbst zu OpenAI.")
+            }
+        }
+        .navigationTitle("Lumi Live")
+    }
+}
+
 private struct SpeechSettings: View {
     let device: OnDevice
 
@@ -191,7 +259,7 @@ private struct SpeechSettings: View {
         } header: {
             Text("Lokale Spracherkennung")
         } footer: {
-            Text("Die Watch sendet kurze Aufnahmen an dein iPhone. Lumi wandelt sie hier in Text um und löscht danach die temporäre Datei.")
+            Text("Im lokalen Live-Gespräch erkennt das iPhone deine Worte schon während du sprichst. Lumi speichert dabei keine Aufnahme. Im Einzelmodus löscht es die temporäre Datei nach der Erkennung.")
         }
     }
 }
@@ -258,7 +326,7 @@ private struct LanguagePacks: View {
                     if forward == nil || reverse == nil || packs.pending == pair || packs.pending == pair.reversed {
                         ProgressView()
                     } else if forward == .installed && reverse == .installed {
-                        Label("Bereit", systemImage: "checkmark.circle.fill").foregroundStyle(.teal)
+                        Label("Bereit", systemImage: "checkmark.circle.fill").foregroundStyle(Color.lumiTint)
                     } else if forward == .unsupported || reverse == .unsupported {
                         Text("Nicht verfügbar")
                     } else {
@@ -351,7 +419,7 @@ private struct LocalConversation: View {
                 }
                 if job != nil {
                     if !firstSentence.isEmpty {
-                        Text(verbatim: firstSentence).foregroundStyle(Color.teal)
+                        Text(verbatim: firstSentence).foregroundStyle(Color.lumiTint)
                     }
                     HStack {
                         ProgressView()
@@ -384,7 +452,7 @@ private struct LocalConversation: View {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(message.user ? "Du" : "Lumi")
                                         .font(.subheadline.bold())
-                                        .foregroundStyle(message.user ? Color.secondary : Color.teal)
+                                        .foregroundStyle(message.user ? Color.secondary : Color.lumiTint)
                                     Text(verbatim: message.text).textSelection(.enabled)
                                 }
                             }
@@ -546,7 +614,7 @@ private struct DraftForWatch: View {
             Section {
                 Label(relay.connected ? "Watch erreichbar" : "Öffne Lumi auf der Watch",
                       systemImage: relay.connected ? "checkmark.circle.fill" : "applewatch")
-                    .foregroundStyle(relay.connected ? Color.teal : Color.secondary)
+                    .foregroundStyle(relay.connected ? Color.lumiTint : Color.secondary)
                 TextField("Deine Frage", text: $question, axis: .vertical)
                     .focused($editing)
                     .lineLimit(3...7)
@@ -570,7 +638,7 @@ private struct DraftForWatch: View {
                 .disabled(prompt.isEmpty || prompt.count > 600 || sending != nil || sent || !relay.connected || !relay.enabled)
                 if sent {
                     Label("Auf der Uhr mit „Watch fragen“ bestätigen.", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(Color.lumiTint)
                 }
                 if let problem { Text(problem).foregroundStyle(.red) }
                 if prompt.count > 600 { Text("Bitte auf 600 Zeichen kürzen.").foregroundStyle(.red) }

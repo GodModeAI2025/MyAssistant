@@ -52,9 +52,10 @@ struct LumiRoot: View {
         }
         .onOpenURL { url in
             guard url.scheme == "lumi" else { return }
-            if studio.sheet == .live { return }
+            if studio.sheet == .live || studio.sheet == .voice { return }
             switch url.host {
             case "talk": studio.chat()
+            case "live": studio.showVoice()
             case "translate": studio.present(.translation)
             case "cards": studio.present(.cards)
             default: break

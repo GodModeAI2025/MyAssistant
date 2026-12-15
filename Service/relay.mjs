@@ -15,16 +15,20 @@ const system = [
 ].join(' ');
 
 export function configuration(env) {
-  const token = env.LUMI_SERVICE_TOKEN ?? '';
-  const apiKey = env.ANTHROPIC_API_KEY ?? '';
-  const model = env.ANTHROPIC_MODEL ?? '';
-  const limit = Number(env.LUMI_DAILY_LIMIT ?? 100);
-  const port = Number(env.LUMI_PORT ?? 8787);
+  const mode = env.LUMI_MODE ?? 'chat';
+  if (!['live','chat'].includes(mode)) throw new Error();
+  const live = mode === 'live';
+  const token = (live ? env.LUMI_LIVE_TOKEN : env.LUMI_SERVICE_TOKEN) ?? '';
+  const apiKey = (live ? env.OPENAI_API_KEY : env.ANTHROPIC_API_KEY) ?? '';
+  const model = live ? 'gpt-realtime-2.1' : env.ANTHROPIC_MODEL ?? '';
+  const limit = Number(env.LUMI_DAILY_LIMIT ?? (live ? 10 : 100));
+  const port = Number(env.LUMI_PORT ?? (live ? 8788 : 8787));
   const host = env.LUMI_HOST ?? '127.0.0.1';
   const cert = env.LUMI_TLS_CERT;
   const key = env.LUMI_TLS_KEY;
   if (token.length < 32 || token.length > 256 || !/^[A-Za-z0-9._~+/-]+=*$/.test(token) ||
-      /^sk-ant-/i.test(token) || token === apiKey ||
+      /^(?:sk[-_]|ek_|gsk_|xai-|aiza|hf_|github_pat_|ghp_)/i.test(token) || token === apiKey ||
+      (live && token === env.LUMI_SERVICE_TOKEN) ||
       !/^[!-~]+$/.test(apiKey) || !/^[A-Za-z0-9._:-]+$/.test(model) ||
       !Number.isSafeInteger(limit) || limit < 1 ||
       !Number.isInteger(port) || port < 1 || port > 65535 ||
@@ -32,7 +36,7 @@ export function configuration(env) {
     throw new Error();
   }
   const tls = cert && { cert: readFileSync(cert), key: readFileSync(key), minVersion: 'TLSv1.2' };
-  return { auth: digest(token), apiKey, model, limit, port, host, tls, quotaFile: env.LUMI_QUOTA_FILE };
+  return { auth: digest(token), apiKey, model, limit, port, host, tls, quotaFile: env.LUMI_QUOTA_FILE, live };
 }
 
 class Failure extends Error {
@@ -76,15 +80,16 @@ function dailyQuota(file, limit) {
   };
 }
 
-async function messages(req) {
+async function messages(req, live) {
   if (!/^application\/json(?:\s*;\s*charset\s*=\s*utf-8)?$/i.test(req.headers['content-type'] ?? '') ||
       req.headers['content-encoding']) throw new Failure(415, 'json_required');
-  if (Number(req.headers['content-length']) > bodyLimit) throw new Failure(413, 'body_too_large');
+  const maxBytes = live ? 32 : bodyLimit;
+  if (Number(req.headers['content-length']) > maxBytes) throw new Failure(413, 'body_too_large');
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > bodyLimit) throw new Failure(413, 'body_too_large');
+    if (size > maxBytes) throw new Failure(413, 'body_too_large');
     chunks.push(chunk);
   }
   const invalid = new Failure(400, 'invalid_request');
@@ -93,6 +98,10 @@ async function messages(req) {
     body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
   } catch {
     throw invalid;
+  }
+  if (live) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) throw invalid;
+    return null;
   }
   const valid = (value, max) => typeof value === 'string' && value.isWellFormed() &&
     value.length <= max && value.trim().length > 0;
@@ -110,6 +119,31 @@ async function answer(config, conversation, client, transport) {
   const timeout = AbortSignal.timeout(16_000);
   const signal = AbortSignal.any([client, timeout]);
   try {
+    if (config.live) {
+      // Only a short-lived access credential. No user-provided request fields
+      // are forwarded, and the watch never has access to either credential.
+      const upstream = await transport('https://api.openai.com/v1/realtime/client_secrets', {
+        method: 'POST', redirect: 'error', signal,
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer ' + config.apiKey,
+          'OpenAI-Safety-Identifier': digest(Buffer.concat([Buffer.from('lumi-live/'), config.auth])).toString('hex')
+        },
+        body: JSON.stringify({
+          expires_after: {anchor: 'created_at', seconds: 60},
+          session: {type: 'realtime', model: config.model}
+        })
+      });
+      if (!upstream.ok) {
+        await upstream.body?.cancel();
+        throw new Failure(upstream.status === 429 ? 429 : 502, 'provider_error');
+      }
+      const result = await upstream.json();
+      if (typeof result?.value !== 'string' || result.value.length > 4096 ||
+          !/^ek_[A-Za-z0-9._~+/-]{9,}=*$/.test(result.value) ||
+          result.value === config.apiKey) throw new Failure(502, 'invalid_credential');
+      return {value: result.value};
+    }
     const upstream = await transport('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       redirect: 'error',
@@ -162,14 +196,14 @@ export function handler(config, transport) {
       res.end(JSON.stringify(data));
     };
     try {
-      if (req.url !== '/v1/chat') throw new Failure(404, 'not_found');
+      if (req.url !== (config.live ? '/v1/live' : '/v1/chat')) throw new Failure(404, 'not_found');
       if (req.method !== 'POST') throw new Failure(405, 'post_required', { Allow: 'POST' });
       const match = /^Bearer (\S{32,256})$/i.exec(req.headers.authorization ?? '');
       if (!match || req.headersDistinct.authorization?.length !== 1 ||
           !timingSafeEqual(digest(match[1]), config.auth)) {
         throw new Failure(401, 'unauthorized', { 'WWW-Authenticate': 'Bearer' });
       }
-      const conversation = await messages(req);
+      const conversation = await messages(req, config.live);
       if (client.signal.aborted || res.destroyed) return;
       if (pending >= 3) throw new Failure(429, 'busy', { 'Retry-After': 2 });
       reserve();

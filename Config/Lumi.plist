@@ -34,7 +34,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Für einen gesprochenen Beitrag nimmt Lumi nach deinem Tippen kurz auf und übergibt den Ton zur lokalen Spracherkennung an dein gekoppeltes iPhone.</string>
+	<string>Nach deinem Start hört Lumi für einen Satz oder im Live-Gespräch zu. Dein iPhone erkennt die Sprache lokal. Nur bei „Mit OpenAI starten“ sendet es den Ton an OpenAI.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Auf Wunsch reagiert Lumi auf kräftiges Schütteln, solange diese Ansicht geöffnet ist.</string>
 	<key>WKApplication</key>

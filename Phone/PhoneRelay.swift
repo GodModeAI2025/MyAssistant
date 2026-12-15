@@ -11,6 +11,9 @@ private struct ResponseChannel: @unchecked Sendable {
 @MainActor @Observable
 final class PhoneRelay: NSObject, WCSessionDelegate {
     private let device: OnDevice
+    let live = PhoneLive()
+    private(set) var liveAccess = false
+    @ObservationIgnored private var accessRevision = 0
     private(set) var connected = false
     private(set) var busy = false
     private(set) var watchModel = ""
@@ -28,6 +31,7 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "relay.enabled")
             if !enabled {
+                live.close("Die Watch-Verbindung wurde ausgeschaltet.")
                 cancel()
                 finishDraft(.failure(CancellationError()))
                 cancelModelTransfer()
@@ -44,11 +48,29 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
             WCSession.default.delegate = self
             WCSession.default.activate()
         }
+        refreshLiveAccess()
+    }
+
+    func refreshLiveAccess() {
+        let revision = accessRevision
+        Task { [weak self] in
+            let allowed = await CloudService.voice.voiceEnabled()
+            guard let self, self.accessRevision == revision else { return }
+            self.setLiveAccess(allowed)
+        }
+    }
+
+    func setLiveAccess(_ allowed: Bool) {
+        accessRevision += 1
+        liveAccess = allowed
+        if !allowed, live.route == .openAI { live.close("OpenAI Live wurde auf dem iPhone ausgeschaltet.") }
+        publishAvailability()
     }
 
     private func refresh() {
         let session = WCSession.default
         connected = session.activationState == .activated && session.isWatchAppInstalled && session.isReachable
+        if !connected { live.close() }
         if session.activationState == .activated {
             watchModel = session.receivedApplicationContext["watchModel"] as? String ?? ""
             if sendingModel == nil {
@@ -68,7 +90,8 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         let locales = enabled ? device.speechLanguages.map(\.rawValue) : []
         var state: [String: Any] = [
-            "enabled": enabled, "speech": locales, "localChat": enabled && device.chatProblem == nil
+            "enabled": enabled, "speech": locales, "localChat": enabled && device.chatProblem == nil,
+            "liveVersion": LiveProbe.version, "liveOpenAI": enabled && liveAccess
         ]
         if sendingModel != nil { state["installing"] = ModelPackage.current.digest }
         if let transferIssue { state["transferIssue"] = transferIssue }
@@ -191,6 +214,16 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
     }
 
     private func process(_ data: Data, reply: ResponseChannel) {
+        if let probe = try? Wire.unpack(LiveProbe.self, data) {
+            guard probe.protocolVersion == LiveProbe.version else { reply.send(Data()); return }
+            if enabled { device.refresh() }
+            let snapshot = LiveReadiness(for: probe, enabled: enabled,
+                                         locales: device.speechLanguages.map(\.rawValue),
+                                         model: device.chatProblem == nil, openAI: liveAccess)
+            reply.send((try? Wire.pack(snapshot)) ?? Data())
+            publishAvailability()
+            return
+        }
         if let setup = try? Wire.unpack(ModelInstallRequest.self, data) {
             let issue = setup.installModel == ModelPackage.current.digest
                 ? sendModel() : "Bitte aktualisiere Lumi auf beiden Geräten."
@@ -249,6 +282,15 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data, replyHandler: @escaping (Data) -> Void) {
         let channel = ResponseChannel(send: replyHandler)
+        if let packet = try? Wire.unpack(LivePacket.self, data) {
+            guard packet.valid, !packet.addressedToWatch else { channel.send(Data()); return }
+            DispatchQueue.main.async {
+                guard self.live.accepts(packet) else { channel.send(Data([0])); return }
+                self.live.receive(packet, enabled: self.enabled, allowOpenAI: self.liveAccess, device: self.device)
+                channel.send(Data([1]))
+            }
+            return
+        }
         Task { @MainActor in process(data, reply: channel) }
     }
 
@@ -275,6 +317,7 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
         Task { @MainActor in
+            live.close()
             cancel()
             connected = false
             sendingModel = nil
@@ -286,6 +329,6 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
     }
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
-        Task { @MainActor in cancel(); connected = false; WCSession.default.activate() }
+        Task { @MainActor in live.close(); cancel(); connected = false; WCSession.default.activate() }
     }
 }

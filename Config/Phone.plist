@@ -23,7 +23,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Lumi erkennt kurze Sprachbeiträge von deiner Apple Watch lokal auf diesem iPhone.</string>
+	<string>Lumi erkennt deine gesprochenen Sätze von der Apple Watch auf diesem iPhone, im lokalen Live-Gespräch auch während du sprichst.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

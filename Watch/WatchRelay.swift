@@ -15,6 +15,14 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     private(set) var installed = false
     private(set) var allowed: Bool?
     private(set) var phoneModelReady: Bool?
+    private(set) var supportsLive = false
+    private(set) var openAIEnabled = false
+    private(set) var probeMessage: String?
+    private(set) var probing = false
+    @ObservationIgnored private var probeID: UUID?
+    @ObservationIgnored private var probeTimeout: Task<Void, Never>?
+    @ObservationIgnored private var directStatus: LiveReadiness?
+    @ObservationIgnored var receiveLive: (@MainActor (LivePacket) -> Bool)?
     var availability: PhoneAvailability {
         PhoneAvailability(connected: connected, allowed: allowed, modelReady: phoneModelReady)
     }
@@ -34,22 +42,82 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     func update() {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else {
             connected = false
+            directStatus = nil
             return
         }
         installed = WCSession.default.isCompanionAppInstalled
         connected = installed && WCSession.default.isReachable
+        if !connected { directStatus = nil }
         let status = WCSession.default.receivedApplicationContext
-        allowed = status["enabled"] as? Bool
-        phoneModelReady = status["localChat"] as? Bool
-        speechLocales = status["speech"] as? [String]
+        let fresh = directStatus?.enabled ?? (status["enabled"] as? Bool)
+        if !connected || fresh != allowed { probeMessage = nil }
+        allowed = fresh
+        phoneModelReady = directStatus?.model ?? (status["localChat"] as? Bool)
+        supportsLive = (directStatus?.protocolVersion ?? (status["liveVersion"] as? Int)) == LiveProbe.version
+        openAIEnabled = directStatus?.openAI ?? (status["liveOpenAI"] as? Bool == true)
+        speechLocales = directStatus?.locales ?? (status["speech"] as? [String])
         installer.sync()
+    }
+
+    func checkConnection() {
+        guard !probing else { return }
+        update()
+        guard connected else {
+            probeMessage = "Öffne Lumi auf deinem iPhone und prüfe erneut."
+            return
+        }
+        let probe = LiveProbe()
+        guard let data = try? Wire.pack(probe) else { return }
+        probeID = probe.checkID
+        probing = true
+        probeMessage = nil
+        probeTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            self?.finishProbe(probe, message: "Keine Antwort. Öffne Lumi auf beiden Geräten.")
+        }
+        let sent = ContinuousClock.now
+        WCSession.default.sendMessageData(data) { @Sendable [weak self] data in
+            let elapsed = sent.duration(to: .now).components
+            let ms = max(1, Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000))
+            Task { @MainActor in
+                guard let self, self.probeID == probe.checkID else { return }
+                guard let status = try? Wire.unpack(LiveReadiness.self, data), status.answers(probe) else {
+                    self.finishProbe(probe, message: "Aktualisiere Lumi auf beiden Geräten.")
+                    return
+                }
+                self.directStatus = status
+                self.update()
+                let result = !self.connected ? "Verbindung unterbrochen." :
+                    "iPhone erreicht · \(ms) ms" + (status.enabled ? "" : " · Freigabe aus")
+                self.finishProbe(probe, message: result)
+            }
+        } errorHandler: { @Sendable [weak self] _ in
+            Task { @MainActor in
+                self?.finishProbe(probe, message: "Prüfung fehlgeschlagen. Öffne Lumi auf dem iPhone.")
+            }
+        }
+    }
+
+    private func finishProbe(_ probe: LiveProbe, message: String) {
+        guard probeID == probe.checkID else { return }
+        probeTimeout?.cancel()
+        probeTimeout = nil
+        probeID = nil
+        probing = false
+        probeMessage = message
     }
 
     func recordingProblem(language: String) -> String? {
         if !connected { return "Öffne Lumi auf deinem iPhone. Lokale Befehle gehen auch per Text." }
         if !availability.maySend { return "Aktiviere die Watch-Verbindung in Lumi auf deinem iPhone." }
         if let speechLocales, !speechLocales.contains(language) {
-            return "Prüfe die lokale Spracherkennung für \(language) in Lumi auf dem iPhone."
+            let name = switch language {
+            case "de-DE": "Deutsch"
+            case "en-GB": "Englisch"
+            case "es-ES": "Spanisch"
+            default: language
+            }
+            return "Prüfe unter „Lumi Live“ auf dem iPhone die Spracherkennung für \(name)."
         }
         return nil
     }
@@ -135,6 +203,15 @@ final class WatchRelay: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data,
                              replyHandler: @escaping (Data) -> Void) {
+        if let packet = try? Wire.unpack(LivePacket.self, data) {
+            guard packet.valid, packet.addressedToWatch else { replyHandler(Data()); return }
+            let channel = DraftChannel(send: replyHandler)
+            DispatchQueue.main.async {
+                let accepted = self.receiveLive?(packet) == true
+                channel.send(Data([accepted ? 1 : 0]))
+            }
+            return
+        }
         guard let draft = try? Wire.unpack(WatchDraft.self, data) else { replyHandler(Data()); return }
         let channel = DraftChannel(send: replyHandler)
         Task { @MainActor in
@@ -161,7 +238,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Task { @MainActor in update() }
+        Task { @MainActor in directStatus = nil; update() }
     }
 
     nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {

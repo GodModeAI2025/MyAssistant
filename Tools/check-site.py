@@ -86,7 +86,7 @@ for animal in animals:
         frames.add(path)
 require(frames == set(SITE.rglob("*.webp")), "unexpected animation files")
 
-guides = [ROOT / "README.md", ROOT / "Service/README.md", ROOT / "Vendor/NobodyWho/README.md",
+guides = [ROOT / "README.md", *sorted((ROOT / "Service").glob("*.md")), ROOT / "Vendor/NobodyWho/README.md",
           *sorted((ROOT / "Documentation").glob("*.md"))]
 for guide in guides:
     for dest, image in re.findall(r'\]\(([^)]+)\)|<img src="([^"]+)"', guide.read_text(encoding="utf-8")):

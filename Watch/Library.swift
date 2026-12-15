@@ -11,6 +11,7 @@ struct Library: View {
             case .cards: CardLibrary(studio: studio)
             case .addItem: PackingEditor(studio: studio, interrupting: true)
             case .live: LiveRoom(studio: studio, talk: studio.conversation)
+            case .voice: VoiceRoom(studio: studio, call: studio.call)
             case .draft:
                 ScrollView {
                     VStack(spacing: 8) {
@@ -53,6 +54,8 @@ private struct SettingsView: View {
                 }
             }
             Section("Gespräch") {
+                Button { studio.showVoice() } label: { Label("Lumi Live", systemImage: "waveform") }
+                    .accessibilityIdentifier("liveFromSettings")
                 Button { studio.chat() } label: { Label("Mit Lumi", systemImage: "mic") }
                 NavigationLink {
                     ModelSelection(talk: studio.conversation)

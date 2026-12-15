@@ -107,7 +107,7 @@ final class SpeechOutput {
         handler?(success)
     }
 
-    private static func voice(for language: String) -> AVSpeechSynthesisVoice? {
+    static func voice(for language: String) -> AVSpeechSynthesisVoice? {
         let available = voices(language)
         if let identifier = UserDefaults.standard.string(forKey: "speech.voice." + language),
            let selected = available.first(where: { $0.identifier == identifier }) { return selected }

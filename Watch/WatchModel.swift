@@ -70,6 +70,15 @@ actor WatchModel {
         loadID = nil
     }
 
+    /// Begin mapping only when a live user actually starts a turn. A later
+    /// answer joins this load. Normal error reporting remains in answer().
+    func prepareForSpeech() async {
+        guard activeID == nil, chat == nil, loading == nil, !Task.isCancelled,
+              ProcessInfo.processInfo.thermalState == .nominal else { return }
+        _ = try? await acquire()
+        if activeID == nil, chat != nil { retireAfterIdle() }
+    }
+
     private func retireAfterIdle() {
         releaseTask?.cancel()
         releaseTask = Task { [weak self] in
@@ -220,6 +229,7 @@ actor WatchModel {
     }
     #else
     func release() {}
+    func prepareForSpeech() async {}
 
     func answer(_ text: String, history: [RelayMessage], report: @escaping Report) async throws -> String {
         try Task.checkCancellation()

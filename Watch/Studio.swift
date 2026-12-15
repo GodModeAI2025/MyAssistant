@@ -4,7 +4,7 @@ import Observation
 import WatchKit
 
 enum Panel: String, Identifiable {
-    case setup, translation, cards, addItem, live, draft
+    case setup, translation, cards, addItem, live, voice, draft
     var id: String { rawValue }
 }
 
@@ -13,6 +13,7 @@ final class Studio {
     private let source: any DialogueSource
     let player = Playback()
     let conversation = Conversation()
+    let call = VoiceCall()
     private let motion = CMMotionManager()
     @ObservationIgnored private var timeout: Task<Void, Never>?
     @ObservationIgnored private var detector = ShakeDetector()
@@ -30,6 +31,7 @@ final class Studio {
         didSet {
             if oldValue == .draft && sheet != .draft { draft = "" }
             if oldValue == .live && sheet != .live { conversation.end() }
+            if oldValue == .voice && sheet != .voice { call.end() }
             adjustSensor()
         }
     }
@@ -37,7 +39,10 @@ final class Studio {
         didSet { UserDefaults.standard.set(animal.rawValue, forKey: "companion") }
     }
     var audible: Bool {
-        didSet { UserDefaults.standard.set(audible, forKey: "audible") }
+        didSet {
+            UserDefaults.standard.set(audible, forKey: "audible")
+            if !audible, call.active { call.end("Live ist beendet. Der Ton ist aus.") }
+        }
     }
     var reactToMotion: Bool {
         didSet { UserDefaults.standard.set(reactToMotion, forKey: "shake"); adjustSensor() }
@@ -69,6 +74,7 @@ final class Studio {
         self.cards = preferences.data(forKey: "cards.v1").flatMap { try? JSONDecoder().decode(Cards.self, from: $0) } ?? Cards()
         conversation.studio = self
         conversation.relay.studio = self
+        call.studio = self
     }
 
     func setForeground(_ active: Bool) {
@@ -76,16 +82,27 @@ final class Studio {
         if !active {
             pause()
             if sheet == .live { conversation.suspend() }
+            if sheet == .voice, call.active, call.phase != .permission {
+                call.end("Beim Absenken wurde Live beendet.")
+            }
         } else {
             conversation.relay.update()
         }
         adjustSensor()
     }
 
-    func chat(language: TravelLanguage? = nil, cloud: Bool = false) {
+    func chat(language: TravelLanguage? = nil, cloud: Bool = false, fromGerman: Bool = true) {
         pause()
         conversation.begin(language, cloud: cloud)
+        if language != nil && !fromGerman { conversation.swap() }
         sheet = .live
+    }
+
+    func showVoice(language: TravelLanguage? = nil, fromGerman: Bool = true) {
+        pause()
+        conversation.relay.update()
+        call.prepare(language: language, fromGerman: fromGerman)
+        sheet = .voice
     }
 
     func receive(_ incoming: WatchDraft) -> Bool {

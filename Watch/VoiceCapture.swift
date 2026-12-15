@@ -211,7 +211,7 @@ private enum CaptureError: LocalizedError {
     }
 }
 
-/// Shared session policy for one microphone or speech turn at a time.
+/// Shared interruption policy. Only the live engine keeps a dual I/O session.
 @MainActor
 final class WatchTurnAudio {
     private var observers: [NSObjectProtocol] = []
@@ -219,10 +219,11 @@ final class WatchTurnAudio {
 
     func begin(
         _ category: AVAudioSession.Category,
+        mode: AVAudioSession.Mode = .default,
         interrupted: @escaping @MainActor @Sendable () -> Void
     ) throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(category, mode: .default, options: [])
+        try session.setCategory(category, mode: mode, options: [])
         try session.setActive(true)
         active = true
         for name in [

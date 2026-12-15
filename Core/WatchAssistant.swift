@@ -19,7 +19,7 @@ struct WatchAssistant {
         let key = clean.lowercased().replacingOccurrences(of: "’", with: "'")
         let followUp = packing
         packing = false
-        if let result = calculate(key) { return result }
+        if let result = calculate(LivePhrasing.numbersForCalculation(key)) { return result }
         lastNumber = nil
 
         switch key {

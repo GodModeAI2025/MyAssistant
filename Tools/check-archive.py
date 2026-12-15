@@ -70,6 +70,19 @@ for name in ['NOTICE.txt', 'LFM-1.0.txt', 'NobodyWho-EUPL-1.2.txt']:
     require((watch / name).is_file() and (phone / 'WatchModel' / name).is_file(), 'missing ' + name)
     require(digest(watch / name) == digest(phone / 'WatchModel' / name) ==
             digest(root / 'Resources/WatchModel' / name), 'mismatched license or notice ' + name)
-for bundle in [phone, watch]:
-    require((bundle / 'PrivacyInfo.xcprivacy').is_file(), 'missing privacy manifest')
+for bundle, source in [(phone, 'Phone'), (watch, 'Watch')]:
+    path = bundle / 'PrivacyInfo.xcprivacy'
+    require(path.is_file(), 'missing privacy manifest')
+    manifest = plistlib.loads(path.read_bytes())
+    require(manifest.get('NSPrivacyTracking') is False, 'unexpected tracking')
+    if version[0] != '0.3.0' or int(version[-1]) >= 9:
+        require(manifest == plistlib.loads((root / source / path.name).read_bytes()), 'stale privacy manifest')
+        disclosures = manifest['NSPrivacyCollectedDataTypes']
+        expected = {'NSPrivacyCollectedDataType' + key for key in ('AudioData', 'OtherUserContent', 'UserID')}
+        require(expected <= {item.get('NSPrivacyCollectedDataType') for item in disclosures},
+                'missing optional cloud disclosures')
+        require(all(item.get('NSPrivacyCollectedDataTypeTracking') is False for item in disclosures),
+                'unexpected tracking use')
+require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary,
+        'debug controls in production')
 print('Archive check passed')

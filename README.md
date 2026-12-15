@@ -1,6 +1,6 @@
 # Lumi für Apple Watch und iPhone
 
-[Interaktive Vorschau](https://godmodeai2025.github.io/MyAssistant/) · [Mac-Tests und Gerätecheck](Documentation/TESTS.md) · [Animationen](Documentation/ANIMATIONEN.md) · [Optionaler Textdienst](Service/README.md)
+[Interaktive Vorschau](https://godmodeai2025.github.io/MyAssistant/) · [Lumi Live](Documentation/LIVE.md) · [Mac-Tests und Gerätecheck](Documentation/TESTS.md) · [Animationen](Documentation/ANIMATIONEN.md) · [Optionale Dienste](Service/README.md)
 
 <img src="Resources/Characters/bird/build9.png" width="145" alt="Lumi baut ein Haus"> <img src="Resources/Characters/squirrel/read8.png" width="145" alt="Das Eichhörnchen liest"> <img src="Resources/Characters/bird/count8.png" width="145" alt="Der Vogel rechnet"> <img src="Resources/Characters/squirrel/write8.png" width="145" alt="Das Eichhörnchen schreibt">
 
@@ -11,6 +11,17 @@
 1. Öffne deine persönliche Einladung in [TestFlight](https://testflight.apple.com/) auf dem gekoppelten iPhone. Installiere Lumi und prüfe in der Watch-App auf dem iPhone, ob Lumi auch auf der Uhr installiert ist. Es gibt keinen öffentlichen Beta-Link.
 2. Du brauchst mindestens iOS 26 und watchOS 26. Der Build enthält **arm64 und arm64_32**. Das lokale Sprachmodell läuft nur auf arm64, beispielsweise auf der Series 9 oder Ultra 2. Auf arm64_32 bleiben die lokalen Befehle und Reisesätze verfügbar. Für freie Fragen kannst du ein unterstütztes iPhone mit aktivierter Apple Intelligence wählen. Siehe [Apples Erläuterung zur Architektur](https://developer.apple.com/videos/play/wwdc2025/334/?time=955).
 3. Für einen lautlosen Einstieg öffne zuerst oben links **Lumi** und schalte **Ton** aus. Unter **KI-Modell** ist die Apple Watch voreingestellt. Für die ersten Textversuche benötigst du weder Mikrofonfreigabe noch ein Dienstkonto.
+
+## Mit der Uhr sprechen
+
+Ab **0.3.0 (9)** kannst du ein Gespräch einmal starten und dann Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
+
+1. Öffne auf dem iPhone **Lumi → Lumi Live**. Schalte **Watch-Verbindung** ein und wähle **Spracherkennung erlauben**. Warte, bis Deutsch bereit ist.
+2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Diese Abfrage funktioniert ohne Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** ein verfügbares iPhone mit Apple Intelligence.
+3. Für das Gespräch **Ton** einschalten und **Lokal starten** antippen. Erst dann fragt die Uhr nach der Mikrofonfreigabe. Mit „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ kannst du auch ohne Sprachmodell beginnen.
+4. Tippe zum Unterbrechen auf die Figur. Bei aktivem Echofilter kannst du auch dazwischenreden. Mit „Lumi, stopp“ oder der **roten Taste** beendest du das lokale Gespräch. **Letzte Zeit** zeigt danach technische Zeitwerte für die letzte Antwort.
+
+Die Uhr benötigt beim Sprechen das gekoppelte iPhone. Der [Leitfaden](Documentation/LIVE.md) erklärt auch den Dolmetscher. [OpenAI Live](Service/LIVE.md) ist eine eigene, standardmäßig ausgeschaltete Option mit Internetverbindung, eigenem Dienst und zusätzlichen API-Kosten. Echte Sprachqualität, Echo und Latenz am Handgelenk sind noch offen.
 
 ## Watch-KI einmal einrichten
 
@@ -51,7 +62,9 @@ Die drei Einstellungen verwenden keine Cloud. Für gesprochene Eingaben nutzt Lu
 | Packliste und gespeicherte Sprachkarten | Auf der Watch |
 | 31 Reisesätze pro Sprachpaar in beiden Richtungen | Auf beiden Geräten für Deutsch mit Englisch oder Spanisch |
 | Lokales Vorlesen | Installierte Systemstimmen auf der Watch |
-| Eigene Sprachaufnahme | Kurzer Beitrag auf der Watch, lokale Transkription auf dem gekoppelten iPhone |
+| Einzelne Aufnahme | Kurzer Beitrag auf der Watch, lokale Transkription auf dem gekoppelten iPhone |
+| Lumi Live lokal | Die Watch sendet während des Sprechens kurze Abschnitte an die lokale Spracherkennung des iPhones. Die Watch spricht die Antwort. |
+| OpenAI Live | Laufender Mikrofonton über das iPhone an OpenAI, KI-Stimme zurück zur Watch. Separat einzurichten und standardmäßig aus. |
 | Freie Übersetzung | Apple Translation mit installierten Sprachpaketen auf dem iPhone |
 | Offene Fragen auf der Watch | Auf arm64 standardmäßig NobodyWho mit LFM2.5, auf Wunsch Apple Foundation Models auf dem iPhone |
 | Offene Fragen im iPhone-Chat | Apple Foundation Models auf einem unterstützten iPhone mit aktivierter Apple Intelligence |
@@ -74,9 +87,9 @@ Die drei Tasten auf der Startseite öffnen links Übersetzungen und Satzbuch, in
 
 ## Wie ein Dialog abläuft
 
-**Jetzt sprechen** startet eine einzelne Aufnahme. Sie endet bei erkannter Pause, per Haken oder nach spätestens 13 Sekunden. Die Pause ist auf 0,48, 0,68 oder 1,1 Sekunden einstellbar. Ohne erkannte Stimme endet die Aufnahme nach rund 5,5 Sekunden. Die mittlere Taste unterbricht das Vorlesen für die nächste Eingabe.
+**Ein Satz** startet eine einzelne Aufnahme. Sie endet bei erkannter Pause, per Haken oder nach spätestens 13 Sekunden. Die Pause ist auf 0,48, 0,68 oder 1,1 Sekunden einstellbar. Ohne erkannte Stimme endet die Aufnahme nach rund 5,5 Sekunden. Die mittlere Taste unterbricht das Vorlesen für die nächste Eingabe.
 
-**Dialog starten** erlaubt im lokalen Modus bis zu vier aufeinanderfolgende Beiträge. Nach der Sprachausgabe öffnet die Uhr das Mikrofon erneut, bis die Stopptaste, ein erkannter Stoppbefehl, eine Unterbrechung oder das Ende der Folge den Dialog beendet. Beim Dolmetschen wechselt die Richtung nach der Antwort. Vor Beginn müssen alle Beteiligten einverstanden sein. Gleichzeitiges Sprechen und Aufnehmen ist nicht implementiert.
+**Dialog starten** ist beim Dolmetschen die kurze Variante mit bis zu vier Beiträgen. Nach dem Vorlesen öffnet die Uhr das Mikrofon für die nächste Person erneut. **Lumi Live** hält das Gespräch über mehrere Wechsel offen. Nach einer abgeschlossenen Übersetzung wechselt die Richtung. Vor Beginn müssen alle Beteiligten einverstanden sein.
 
 **Übersetzen** funktioniert unabhängig vom Chat. Bei Texteingaben kann Lumi die Sprache automatisch bestimmen. Bei Unsicherheit fragt die Uhr nach. Für Audio gilt die vor der Aufnahme angezeigte Richtung. Im Übersetzungsmodus werden keine Packbefehle ausgeführt. Eine Antwort lässt sich über die drei Punkte als Sprachkarte sichern.
 
@@ -84,9 +97,9 @@ Die drei Tasten auf der Startseite öffnen links Übersetzungen und Satzbuch, in
 
 ## Daten und Grenzen
 
-- Die Watch öffnet die installierte Modelldatei erst bei einer freien Frage. Die CPU verarbeitet bis zu zwei frühere Frage-Antwort-Paare innerhalb von 512 Kontexttokens. Die Eingabe ist auf 300 Tokens begrenzt, die Ausgabe auf 72 Generierungsschritte. Nach 45 Sekunden bricht die App ab. Nach 35 Sekunden Leerlauf gibt sie das Modell frei. Das sind konfigurierte Grenzen, keine gemessenen Antwortzeiten.
+- Die Watch lädt das Modell bei einer freien Frage. In Lumi Live kann das Laden bei der ersten Äußerung beginnen, wenn die Temperatur es erlaubt. Die CPU verarbeitet bis zu zwei frühere Frage-Antwort-Paare innerhalb von 512 Kontexttokens. Die Eingabe ist auf 300 Tokens begrenzt, die Ausgabe auf 72 Generierungsschritte. Im Einzelmodus gilt ein Zeitlimit von 45 Sekunden. Nach 35 Sekunden Leerlauf gibt die App das Modell frei. Das sind konfigurierte Grenzen, keine gemessenen Antwortzeiten.
 - LFM2.5 ist ein sehr kleines Modell. Gerade auf Deutsch können Antworten falsch oder unverständlich sein. Ein bewusster Modellwechsel löscht den Gesprächsverlauf. Über **… → Antwortzeit** kannst du die Zeit bis zum ersten Text ablesen.
-- Temporäre Aufnahmen werden im regulären Ablauf nach der Übergabe auf der Watch und nach der Erkennung auf dem iPhone gelöscht. Die App stellt fehlgeschlagene Sprachbeiträge nicht in eine Warteschlange.
+- Für **Ein Satz** werden temporäre Aufnahmen im regulären Ablauf nach der Übergabe auf der Watch und nach der Erkennung auf dem iPhone gelöscht. **Lumi Live** verarbeitet Abschnitte im Arbeitsspeicher. Die App stellt fehlgeschlagene Sprachbeiträge nicht in eine Warteschlange. Für den optionalen Internetmodus gelten zusätzlich die [Angaben zu OpenAI Live](Service/LIVE.md).
 - Beim Schließen der Gesprächsansicht verwirft die Watch den Verlauf. Packliste, explizit gespeicherte Sprachkarten und Einstellungen bleiben lokal erhalten. Beim Absenken werden Gesprächsinhalte verborgen und laufende Beiträge angehalten oder abgebrochen.
 - Die iPhone-Verbindung, lokale Spracherkennung, Sprachpakete und Modellverfügbarkeit sind getrennte Voraussetzungen. Eine fehlende Funktion aktiviert keine Cloud.
 - Für Claude gibt es eine [separate Dienstanleitung](Service/README.md). Ein eigener HTTPS-Dienst, ein Geräte-Token, die Freigabe am iPhone und die ausdrückliche Auswahl auf der Watch sind erforderlich. Übergeben werden der aktuelle Chattext und bis zu vier frühere Fragen an das Modell mit den zugehörigen Antworten. Lokale Listenbefehle und Übersetzungen werden nicht als Modellverlauf angehängt.
@@ -119,7 +132,9 @@ node --check docs/lumi.js
 
 Ein vorhandenes Release-Archiv lässt sich mit `python3 Tools/check-archive.py /Pfad/Lumi.xcarchive` prüfen. Der Test kontrolliert Signatur, Architektur, Zuordnung der Apps, Größe, Lizenzdateien, Datenschutzmanifeste sowie die Prüfsummen aller 635 Bilder und des iPhone-Modellpakets.
 
-Der Modelltest nutzt den produktiven Swift-Code und dieselbe Modelldatei mit der macOS-Bibliothek von NobodyWho. Er braucht einen Apple-Silicon-Mac. Die sechs Tests des optionalen Textdienstes benötigen Node.js ab 22 und arbeiten mit simulierten Antworten. Die Xcode-Ziele benötigen kein Node.js.
+Der Modelltest nutzt den produktiven Swift-Code und dieselbe Modelldatei mit der macOS-Bibliothek von NobodyWho. Er braucht einen Apple-Silicon-Mac. Die Tests der beiden optionalen Dienste benötigen Node.js ab 22 und arbeiten mit simulierten Antworten. Die Xcode-Ziele benötigen kein Node.js.
+
+Optional führt `bash Tools/check-model.sh --measure` zusätzlich zwölf Vergleichspaare mit und ohne Vorladen aus. Die [Ergebnisse](Documentation/TESTS.md#was-das-vorladen-beim-textmodell-bewirkt) beziehen sich allein auf die Texterzeugung am Mac.
 
 Die beiden letzten Befehle prüfen die statische Vorschau und ihre JavaScript-Syntax ohne Netzwerkzugriff. Der Seitentest kontrolliert die Auswahl beider Figuren, die drei Beispieldialoge, 157 WebP-Dateien und lokale Verweise in der Dokumentation.
 

@@ -1,10 +1,48 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
-**Build 8** ist für einen privaten Test über TestFlight freigegeben. Apple zeigt für diesen Build „Im Test“ an. Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
+**Build 9** ergänzt [Lumi Live](LIVE.md). Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
+
+## Build 9 auf dem Mac
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Logik | 57 Swift-Tests in zehn Testsuiten bestanden, auch im Release-Modus aus einem frischen Export der Git-Dateien. Die Audiosuite war ausgeschlossen. Geprüft wurden unter anderem Satzpausen anhand von Texten, beabsichtigte Stoppbefehle, Folgefragen, getrennte Zugänge, veraltete Nachrichten, Unterbrechungen vor Antwortbeginn und die Drosselung der Untertitel. |
+| Lokales Modell | Der Watch-Modellcode auf dem Apple-Silicon-Mac lieferte Paris, in der Rückfrage Rom und nach Abbruch und Neuladen drei Farben. Nach zwei parallelen Anforderungen zum Vorladen nutzte die nächste Textfrage das geladene Modell erneut und ergab Paris. Reine Texteingaben. |
+| Einrichtung | Die iPhone-Ansicht zeigte die ausgeschaltete Watch-Verbindung, die fehlende Sprachfreigabe und den getrennten, unkonfigurierten Internetmodus. Auf beiden Watch-Größen gab es mit ausgeschaltetem Ton keinen verfügbaren Gesprächsstart. Über „Ein Satz & Text“ ergab die Testrechnung jeweils 12. |
+| Verbindungsprüfung | Die 46-mm-Watch erreichte das gekoppelte iPhone 18 Pro Max mit ausgeschalteter und eingeschalteter Watch-Verbindung. Nach dem Einschalten wies die Uhr auf die noch fehlende Sprachfreigabe hin. Nach dem Ausschalten verschwand die alte Messung. Die 40-mm-Uhr ohne aktives Gegenstück forderte dazu auf, Lumi auf dem iPhone zu öffnen. |
+| Internetdienste | Zehn Node-Tests bestanden. Die Anbieter waren simuliert. Der Live-Dienst akzeptierte ausschließlich authentifizierte, leere Anfragen am eigenen Endpunkt und gab nur den temporären Zugang zurück. |
+| Signiertes Archiv | Xcode baute Version 0.3.0 (9) für iPhone (arm64), Watch und Widget (arm64 und arm64_32). Die Watch-App belegt vor der Geräteoptimierung 58.514.259 Byte. Signatur, Zuordnung, Manifeste, Lizenzen und alle 635 Bildprüfsummen wurden geprüft. Das GGUF-Modell liegt nur im iPhone-Bundle. Das archivierte Paket enthält keine Simulatorvorschau. |
+
+<img src="Simulator/live-verbindung.png" width="180" alt="Status vom gekoppelten iPhone, Freigabe aus"> <img src="Simulator/live-aktiv.png" width="180" alt="Antwort nach Aktivierung der Watch-Verbindung"> <img src="Simulator/live-ohne-iphone.png" width="141" alt="Hinweis auf das fehlende iPhone">
+
+**678 ms** bei ausgeschalteter und **1.222 ms** bei eingeschalteter Watch-Verbindung sind einzelne Messungen für die vollständige Statusabfrage im Simulator. Bei Freigabe prüft das iPhone auch die Verfügbarkeit seiner lokalen Funktionen. Daraus lässt sich keine typische Paketlaufzeit oder Gesprächslatenz ableiten. Es gab keine Spracherkennung, Antworterzeugung oder Wiedergabe.
+
+<img src="Simulator/live-vogel-46.png" width="180" alt="Vogel mit vorgegebenem Fragetext auf 46 mm"> <img src="Simulator/live-eichhoernchen-46.png" width="180" alt="Eichhörnchen mit Beispielantwort auf 46 mm"> <img src="Simulator/live-vogel-40.png" width="141" alt="Vogel auf 40 mm"> <img src="Simulator/live-eichhoernchen-40.png" width="141" alt="Eichhörnchen auf 40 mm">
+
+**Stumme Bildschirmvorschauen.** Im Debug-Modus des Simulators sind bei ausgeschaltetem Ton ganz unten unter „Lumi Live“ zwei Beispielansichten verfügbar. Die Texte sind vorgegeben. Auf beiden Uhrengrößen blieben Figur, Leitung, Text und Tasten sichtbar. Die rote Taste führte zurück. Die Vorschaueinträge fehlen in der Release-App.
+
+**Offen** bleiben insbesondere die Qualität der Stimmen, Echo und Unterbrechungen, das Öffnen des Mikrofons, die Sprachpakete auf dem iPhone, die Wiedergabe und die Laufzeit am Handgelenk. Es gab weder einen Audiotest noch einen Live-Aufruf eines externen KI-Dienstes.
+
+### Was das Vorladen beim Textmodell bewirkt
+
+Auf dem **Apple M5 Max** wurde die Frage „Was ist die Hauptstadt von Frankreich?“ zwölfmal mit und zwölfmal ohne Vorladen an den Watch-Modellcode übergeben. Jedes Paar startete abwechselnd mit der einen oder der anderen Variante. Jede Frage bekam eine neue Modellinstanz innerhalb desselben Prozesses. Die Bibliothek war bereits initialisiert und die Gewichte konnten im Dateicache liegen. Alle 24 Antworten enthielten Paris.
+
+| Median aus je zwölf Durchläufen | Laden bei Abgabe | Vorher geladen |
+| --- | ---: | ---: |
+| Vorbereitungszeit vor der Texteingabe | 0,0 ms | 52,2 ms |
+| Eingabe bis zum ersten Textfragment | 172,1 ms | 120,4 ms |
+| Eingabe bis zur vollständigen Antwort | 179,2 ms | 127,7 ms |
+| Gesamtzeit einschließlich Vorbereitung | 179,2 ms | 180,2 ms |
+
+Der erste Text kam in allen zwölf Paaren nach dem Vorladen früher. Die Gesamtrechenzeit blieb ähnlich. Der Vorteil für das Gespräch entsteht nur, soweit die Uhr diese Vorbereitung mit dem Sprechen überlappen kann. Diese **Mac-Messung** enthält weder Sprachverarbeitung noch Transport oder Wiedergabe und ist keine Prognose für die Watch.
+
+Die [24 Einzelwerte](nobodywho-mac-9.csv) lassen sich mit `bash Tools/check-model.sh --measure` aus dem Projektordner neu messen. `prefetch` kennzeichnet die angeforderte Vorbereitung und `reused` die tatsächliche Wiederverwendung. Die App darf bei erhöhter Temperatur auf das Vorladen verzichten.
+
+## Vergleichsstand bis Build 8
 
 Das mit Xcode 27.2 erstellte Release-Archiv enthält die iPhone-App, die eingebettete Watch-App und das Widget mit einheitlicher Versions- und Buildnummer. Die folgenden Tests liefen auf einem Apple-Silicon-Mac. Verwendet wurden die Simulatoren Apple Watch Series 12 mit 46 mm, Apple Watch SE 3 mit 40 mm sowie iPhone 18 Pro Max und iPhone 18 Pro. Für den gekoppelten Test diente die 46-mm-Watch mit dem Pro Max.
 
-## Ergebnisse auf dem Mac
+### Frühere Ergebnisse auf dem Mac
 
 <img src="Simulator/start.png" width="160" alt="Start mit Eichhörnchen"> <img src="Simulator/entwurf.png" width="160" alt="Vollständiger Entwurf der Prozentfrage"> <img src="Simulator/rechnen.png" width="160" alt="Rechnung mit Abakus und Ergebnis 12"> <img src="Simulator/antwort.png" width="160" alt="Lokale Antwort Paris mit LFM2.5">
 
@@ -63,5 +101,6 @@ Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/
 6. Als Text die Restaurantfrage „Könnten wir bitte die Rechnung bekommen?“ übersetzen. Die Übersetzung als Karte speichern. Packliste öffnen, einen Punkt abhaken und nach einem Neustart kontrollieren.
 7. In der Galerie beide Figuren, die drei Varianten eines Gefühls und die vier Schüttelszenen ansehen. Die Reaktionen sind auch ohne Schütteln erreichbar.
 8. Die Komplikationen auf einem Testzifferblatt hinzufügen und jedes Ziel öffnen. Beim Absenken der Uhr sollten Gesprächsinhalte verschwinden.
+9. Bei ausgeschaltetem Ton auf der Uhr **Lumi → Lumi Live → Verbindung prüfen** wählen. Das gekoppelte iPhone sollte mit seinem Freigabestatus antworten. Ohne Gegenstück muss ein Hinweis erscheinen. Für diesen Schritt ist keine Sprachfreigabe erforderlich.
 
 Fehlerberichte über TestFlight können Gerätemodell, Version, Eingabe, Antwortquelle und beide Zeitwerte enthalten. Bitte keine privaten Gesprächsinhalte in öffentliche Issues übernehmen.

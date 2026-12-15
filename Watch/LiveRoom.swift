@@ -38,7 +38,7 @@ struct LiveRoom: View {
                         .frame(height: available * share)
                         .accessibilityHidden(true)
                 }
-                LiveCaption(talk: talk)
+                LiveCaption(studio: studio, talk: talk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .id(talk.displayID)
                 HStack(spacing: compact ? 4 : 8) {
@@ -125,6 +125,7 @@ private struct TurnButton: View {
 }
 
 private struct LiveCaption: View {
+    let studio: Studio
     let talk: Conversation
 
     var body: some View {
@@ -199,8 +200,20 @@ private struct LiveCaption: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Sprachen tauschen")
+        } else if !talk.cloud {
+            Button {
+                studio.showVoice()
+            } label: {
+                Label("Lumi Live", systemImage: "waveform")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.lagoon)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openLive")
         } else {
-            Text(talk.cloud ? "Text an Claude" : talk.sourceLabel)
+            Text("Text an Claude")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Color.lagoon)
@@ -310,6 +323,14 @@ private struct RecordingNotice: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 9) {
+                if !talk.cloud, let studio = talk.studio {
+                    Button("Lumi Live") {
+                        showing = false
+                        studio.showVoice(language: talk.language, fromGerman: talk.fromGerman)
+                    }.tint(Color.lagoon)
+                    Text("Frei sprechen und Lumi unterbrechen.").font(.caption2)
+                    Divider()
+                }
                 Image(systemName: "mic.circle.fill").font(.title2).foregroundStyle(Color.coral)
                 Text("Ein Tipp startet bis zu 13 Sekunden Aufnahme. Eine Sprechpause beendet sie. Dein iPhone erkennt den Text lokal.")
                 if talk.usesWatch && WatchWeights.supported {
@@ -330,12 +351,12 @@ private struct RecordingNotice: View {
                 if talk.cloud {
                     Text("Freie Fragen und der letzte Gesprächskontext gehen als Text über deinen Dienst an Claude.")
                 }
-                Button("Jetzt sprechen") {
+                Button("Ein Satz") {
                     accepted = true
                     showing = false
                     talk.record()
                 }.tint(Color.coral)
-                if !talk.cloud && talk.studio?.audible == true {
+                if talk.language != nil && talk.studio?.audible == true {
                     Text("Im Dialog öffnet sich das Mikrofon nach jeder Antwort erneut, für bis zu vier Beiträge. Die Stopptaste beendet den Dialog.")
                     if let language = talk.language {
                         Text(language == .english
@@ -365,6 +386,12 @@ private struct ConversationOptions: View {
 
     var body: some View {
         List {
+            if !talk.cloud {
+                Button {
+                    showing = false
+                    studio.showVoice(language: talk.language, fromGerman: talk.fromGerman)
+                } label: { Label("Lumi Live", systemImage: "waveform") }
+            }
             if talk.language == nil && !talk.cloud {
                 NavigationLink {
                     ModelSelection(talk: talk)
@@ -396,7 +423,7 @@ private struct ConversationOptions: View {
                         showing = false
                     }
                 } footer: {
-                    Text("Beim nächsten Tipp aufs Mikrofon kannst du einen Satz oder einen Dialog starten.")
+                    Text("Beim nächsten Tipp aufs Mikrofon kannst du einen Satz oder Lumi Live wählen.")
                 }
             }
             NavigationLink("Stimmen") { VoiceSettings() }

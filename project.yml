@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    CURRENT_PROJECT_VERSION: "8"
+    CURRENT_PROJECT_VERSION: "9"
     MARKETING_VERSION: "0.3.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
@@ -56,7 +56,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSSpeechRecognitionUsageDescription: Lumi erkennt kurze Sprachbeiträge von deiner Apple Watch lokal auf diesem iPhone.
+        NSSpeechRecognitionUsageDescription: Lumi erkennt deine gesprochenen Sätze von der Apple Watch auf diesem iPhone, im lokalen Live-Gespräch auch während du sprichst.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
   Lumi:
     type: application
@@ -113,7 +113,7 @@ targets:
         WKApplication: true
         WKRunsIndependentlyOfCompanionApp: true
         WKCompanionAppBundleIdentifier: de.lumi.studio
-        NSMicrophoneUsageDescription: Für einen gesprochenen Beitrag nimmt Lumi nach deinem Tippen kurz auf und übergibt den Ton zur lokalen Spracherkennung an dein gekoppeltes iPhone.
+        NSMicrophoneUsageDescription: Nach deinem Start hört Lumi für einen Satz oder im Live-Gespräch zu. Dein iPhone erkennt die Sprache lokal. Nur bei „Mit OpenAI starten“ sendet es den Ton an OpenAI.
         NSMotionUsageDescription: Auf Wunsch reagiert Lumi auf kräftiges Schütteln, solange diese Ansicht geöffnet ist.
         CFBundleURLTypes:
           - CFBundleURLName: de.lumi.studio.talk

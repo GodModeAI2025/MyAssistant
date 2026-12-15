@@ -1,0 +1,324 @@
+import SwiftUI
+
+struct VoiceRoom: View {
+    @Bindable var studio: Studio
+    let call: VoiceCall
+
+    var body: some View {
+        Group {
+            if call.active {
+                LiveStage(call: call, animal: studio.animal, hangUp: {
+                    call.end("Gespräch beendet. Mikrofon aus.")
+                })
+            } else {
+                LiveStart(studio: studio, call: call)
+            }
+        }
+        .navigationTitle(call.label)
+        .onAppear { studio.conversation.relay.update() }
+        .onChange(of: studio.conversation.relay.availability.maySend) {
+            if call.active && !studio.conversation.relay.availability.maySend {
+                call.end("Die Watch-Verbindung ist aus.")
+            }
+        }
+        .onChange(of: studio.conversation.relay.openAIEnabled) {
+            if call.active && call.route == .openAI && !studio.conversation.relay.openAIEnabled {
+                call.end("OpenAI Live wurde auf dem iPhone ausgeschaltet.")
+            }
+        }
+    }
+}
+
+private struct LiveStart: View {
+    @Bindable var studio: Studio
+    let call: VoiceCall
+    @State private var showRemote = false
+    private var link: WatchRelay { studio.conversation.relay }
+
+    var body: some View {
+        List {
+            if let message = call.issue {
+                Text(message).font(.footnote).foregroundStyle(Color.coral)
+            }
+            if let previous = call.lastOutput {
+                let timing = previous.timing
+                NavigationLink("Letzte Zeit") {
+                    List {
+                        if !previous.source.isEmpty { Text(previous.source).foregroundStyle(Color.lagoon) }
+                        if let ms = timing.detectionDelay { LabeledContent("Pause", value: "\(ms) ms") }
+                        if let ms = timing.transcript { LabeledContent("Erkannt", value: "\(ms) ms") }
+                        if let ms = timing.firstWord { LabeledContent("Ausgabe", value: "\(ms) ms") }
+                        Text(call.route == .local
+                            ? "Ab dem erkannten Satzende auf der Uhr bis zum ersten Puffer der Stimme."
+                            : "Ab dem Signal von OpenAI zum Satzende bis zum ersten Antwortpuffer.")
+                        Text("Der hörbare Beginn kann später liegen.")
+                    }
+                    .font(.footnote)
+                    .navigationTitle("Antwortzeit")
+                }
+            }
+            if let language = call.language {
+                Section {
+                    Button { call.swap() } label: {
+                        Label(call.direction ?? "", systemImage: "arrow.left.arrow.right")
+                    }
+                    Text("Beide müssen einverstanden sein. Nach der Übersetzung wechselt die Richtung.")
+                    Text(language == .english
+                        ? "Both voices will be sent to the paired iPhone for local translation. Red ends the session."
+                        : "Ambas voces se envían al iPhone enlazado para traducirlas localmente. El botón rojo termina la sesión.")
+                        .foregroundStyle(Color.lagoon)
+                }
+                .font(.footnote)
+            }
+            Section {
+                Toggle("Ton", isOn: $studio.audible)
+                if let reason = call.reason(.local) {
+                    Label(reason, systemImage: "info.circle")
+                        .foregroundStyle(Color.coral).font(.footnote)
+                } else {
+                    Button {
+                        call.start(.local)
+                    } label: {
+                        Label("Lokal starten", systemImage: "waveform")
+                            .font(.footnote.bold()).foregroundStyle(Color.lagoon)
+                    }
+                    .accessibilityIdentifier("startLocalLive")
+                    .disabled(link.probing)
+                    if let hint = call.modelHint {
+                        Text(hint).font(.footnote)
+                    }
+                }
+            } footer: {
+                Text("Erst ab Start bleibt das Mikrofon an. Dein iPhone erkennt Sprache lokal. „Lumi, stopp“ oder die rote Taste beendet Live.")
+            }
+            Section {
+                Button { link.checkConnection() } label: {
+                    Label(link.probing ? "Prüfe …" : "Verbindung prüfen", systemImage: "iphone")
+                        .font(.footnote)
+                }
+                .disabled(link.probing)
+                .accessibilityIdentifier("probeLiveLink")
+                if let result = link.probeMessage {
+                    Text(result).font(.footnote).foregroundStyle(Color.lagoon)
+                        .accessibilityIdentifier("probeLiveResult")
+                }
+            } footer: {
+                Text("Nur die Verbindung zum iPhone. Ohne Mikrofon oder Cloud.")
+            }
+
+            if call.language == nil {
+                if showRemote {
+                    Section {
+                        if let reason = call.reason(.openAI) {
+                            Text(reason).foregroundStyle(Color.coral)
+                        } else {
+                            Text("Der laufende Mikrofonton geht über dein iPhone an OpenAI. Die Antwort ist eine KI-Stimme. Es fallen API-Kosten an. Nur mit Zustimmung aller starten. Ende über die rote Taste.")
+                            Button("Mit OpenAI starten") { call.start(.openAI) }
+                                .foregroundStyle(Color.coral)
+                                .disabled(link.probing)
+                                .accessibilityIdentifier("startRemoteLive")
+                        }
+                        Button("Schließen") { showRemote = false }
+                    } header: {
+                        Text("OpenAI · Internet")
+                    }
+                    .font(.footnote)
+                } else {
+                    Button { showRemote = true } label: {
+                        Label("OpenAI Live", systemImage: "cloud")
+                    }
+                    .font(.footnote)
+                    .accessibilityIdentifier("liveAboutOpenAI")
+                }
+            }
+
+            Section {
+                if call.language == nil {
+                    NavigationLink {
+                        ModelSelection(talk: studio.conversation)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text("KI-Modell")
+                            Text(studio.conversation.device.name).font(.caption2).foregroundStyle(Color.lagoon)
+                        }
+                    }
+                }
+                NavigationLink("Stimmen") { VoiceSettings() }
+                Button("Ein Satz & Text") { studio.chat(language: call.language, fromGerman: call.fromGerman) }
+                    .accessibilityIdentifier("liveToText")
+            } header: {
+                Text("Lokal")
+            } footer: {
+                Text("In Lumi auf dem iPhone die Watch-Verbindung einschalten und die Spracherkennung erlauben. Zum Unterbrechen auf die Figur tippen oder bei aktivem Echofilter dazwischenreden. Beim Absenken, nach 30 Sekunden Ruhe oder nach zehn Minuten endet Live.")
+            }
+            #if DEBUG && targetEnvironment(simulator)
+            if !studio.audible {
+                Section("Layout ohne Ton") {
+                    NavigationLink("Zuhören") { LiveLayoutSample(speaking: false) }
+                        .accessibilityIdentifier("sampleListening")
+                    NavigationLink("Antwort") { LiveLayoutSample(speaking: true) }
+                        .accessibilityIdentifier("sampleReply")
+                }
+            }
+            #endif
+        }
+    }
+}
+
+private struct LiveStage: View {
+    let call: VoiceCall
+    let animal: Companion
+    let hangUp: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        GeometryReader { geo in
+            let compact = geo.size.width < 177
+            let room = max(60, geo.size.height - 46)
+            let hasText = !call.caption.isEmpty
+            VStack(spacing: 0) {
+                Button {
+                    if call.responseActive { call.interrupt() }
+                } label: {
+                    LiveAnimal(call: call, animal: animal)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(height: room * (hasText ? 0.53 : 0.76))
+                .accessibilityLabel(call.responseActive ? "Antwort unterbrechen" : call.label)
+                .accessibilityIdentifier("interruptLive")
+                .accessibilityHidden(!call.responseActive)
+                if hasText {
+                    ScrollView {
+                        Text(verbatim: call.caption)
+                            .font(.footnote.weight(.medium))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(call.phase == .hearing || call.phase == .transcribing ? Color.lagoon : .white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                    }
+                    .defaultScrollAnchor(.bottom)
+                    .id(call.phase)
+                } else {
+                    HStack(spacing: 5) {
+                        if call.connecting { ProgressView().controlSize(.mini) }
+                        Text(call.connecting ? "Einen Moment" : call.muted ? "Mikrofon aus" : "Sprich einfach")
+                            .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(Color.lagoon)
+                    .frame(maxHeight: .infinity)
+                }
+                HStack(spacing: compact ? 3 : 7) {
+                    Disc(icon: call.muted ? "mic.slash.fill" : "mic.fill",
+                         label: call.muted ? "Mikrofon einschalten" : "Mikrofon stummschalten",
+                         id: "muteLive") { call.toggleMute() }
+                        .disabled(call.connecting)
+                    LiveMeter(call: call)
+                        .frame(maxWidth: .infinity)
+                    Button(action: hangUp) {
+                        Image(systemName: "phone.down.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(minWidth: 42, maxWidth: 48, minHeight: 43)
+                            .background(.red, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Live beenden")
+                    .accessibilityIdentifier("hangUpLive")
+                }
+                .frame(height: 46)
+            }
+            .animation(reduced ? nil : .easeInOut(duration: 0.18), value: hasText)
+        }
+    }
+}
+
+private struct LiveAnimal: View {
+    let call: VoiceCall
+    let animal: Companion
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        if let scene = call.scene {
+            PerformanceView(animal: animal, performance: scene, start: call.motionStart, variant: call.variant)
+        } else {
+            let rate = call.phase == .speaking ? 25.0 : call.pose.hasFrames ? 18.0 : 12.0
+            TimelineView(.animation(minimumInterval: 1 / rate, paused: reduced)) { tick in
+                let elapsed = max(0, tick.date.timeIntervalSince(call.motionStart))
+                let clock = reduced ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1440)
+                let work = call.pose.hasFrames && !reduced
+                    ? WorkingGesture(call.pose, animal: animal, variant: call.variant, elapsed: elapsed) : nil
+                AnimalFrame(animal: animal, pose: work?.pose ?? call.pose,
+                            duration: work?.duration ?? 1.3, time: work?.time ?? elapsed,
+                            clock: clock, amplitude: reduced ? 0 : call.mouth, still: reduced)
+            }
+        }
+    }
+}
+
+private struct LiveMeter: View {
+    let call: VoiceCall
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        VStack(spacing: 1) {
+            TimelineView(.animation(minimumInterval: 1 / 20, paused: reduced || call.muted)) { tick in
+                let signal = call.phase == .speaking ? call.mouth : call.level
+                let t = tick.date.timeIntervalSinceReferenceDate
+                HStack(spacing: 2) {
+                    ForEach(0..<7, id: \.self) { i in
+                        let wave = 0.55 + 0.45 * sin(t * 11 + Double(i) * 1.4)
+                        let gain = 1 - abs(Double(i) - 3) * 0.15
+                        let height = reduced ? 6.0 : 3 + 15 * gain * wave * signal
+                        Capsule().frame(width: 3, height: height)
+                    }
+                }
+                .frame(height: 18)
+                .foregroundStyle(call.microphoneActive ? Color.lagoon : Color.secondary)
+            }
+            HStack(spacing: 3) {
+                Circle().fill(call.microphoneActive ? Color.orange : .secondary).frame(width: 5, height: 5)
+                Text(call.route == .openAI ? "OpenAI" : call.phase == .speaking && !call.echoControl ? "Tippen" : "Lokal")
+                    .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(call.microphoneActive ? "Mikrofon aktiv" : "Mikrofoneingabe pausiert")
+        .accessibilityValue(call.route == .openAI ? "OpenAI" : "Lokal")
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator)
+/// Visual fixture for small/large simulator screens. Never creates a channel
+/// or calls start(). The red button returns to the layout picker.
+private struct LiveLayoutSample: View {
+    @State private var call: VoiceCall
+    @Environment(\.dismiss) private var dismiss
+    let animal: Companion
+
+    init(speaking: Bool) {
+        _call = State(initialValue: .layoutSample(speaking: speaking))
+        animal = speaking ? .squirrel : .bird
+    }
+
+    var body: some View {
+        LiveStage(call: call, animal: animal) { dismiss() }
+            .navigationTitle(call.label)
+    }
+}
+
+#Preview("Lumi hört zu") {
+    NavigationStack {
+        LiveLayoutSample(speaking: false)
+    }
+}
+
+#Preview("Lumi antwortet") {
+    NavigationStack {
+        LiveLayoutSample(speaking: true)
+    }
+}
+#endif
