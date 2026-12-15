@@ -14,13 +14,14 @@ final class PhoneLive {
     @ObservationIgnored private var result: LocalTurnReply?
     @ObservationIgnored private var locale: String?
     @ObservationIgnored private var interpreting = false
+    @ObservationIgnored private var dictation: [String: Locale] = [:]
     @ObservationIgnored private var remote: RealtimeConnection?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var lastPacket = ContinuousClock.now
     @ObservationIgnored private var recent = [UUID]()
     var localID: UUID? { route == .local ? current : nil }
 
-    func receive(_ packet: LivePacket, enabled: Bool, allowOpenAI: Bool, device: OnDevice,
+    func receive(_ packet: LivePacket, enabled: Bool, allowOpenAI: Bool, device: OnDevice, phoneInUse: Bool = false,
                  reply: @escaping (Data) -> Void) {
         guard !packet.addressedToWatch, packet.valid else { reply(Data()); return }
         let id = packet.liveID
@@ -31,6 +32,11 @@ final class PhoneLive {
             return
         }
         if packet.event == .local || packet.event == .interpret || packet.event == .openAI {
+            if phoneInUse {
+                reply(packet.event == .openAI ? Data([0]) :
+                        LocalLiveReply.pack(for: packet, event: .problem, text: "Beende zuerst das Gespräch auf dem iPhone."))
+                return
+            }
             guard packet.sequence == 0, current != id, !recent.contains(id) else { reply(Data([0])); return }
             close()
             current = id
@@ -51,6 +57,7 @@ final class PhoneLive {
                     reject(packet, "Öffne Lumi Live auf dem iPhone und prüfe die Spracherkennung für \(language).", reply)
                     return
                 }
+                dictation = device.dictationLocales
                 route = .local
                 status = "Verbunden. Warte auf Sprache von der Watch."
                 startDeadline(id)
@@ -114,7 +121,8 @@ final class PhoneLive {
                     status = "Sprache von der Watch empfangen."
                     let destination = LocalTurnReply(turn: turn)
                     result = destination
-                    recognition = try LiveUtterance(turn: turn, language: packet.text, interpreting: interpreting) {
+                    recognition = try LiveUtterance(turn: turn, language: packet.text, interpreting: interpreting,
+                                                    dictation: dictation) {
                         [weak self, weak destination] event, text, pair in
                         guard let self, let destination, self.result === destination else { return }
                         if event != .partial {
@@ -199,5 +207,6 @@ final class PhoneLive {
         status = detail ?? ""
         locale = nil
         interpreting = false
+        dictation = [:]
     }
 }

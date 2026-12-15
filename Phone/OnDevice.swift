@@ -25,7 +25,26 @@ final class OnDevice {
     private(set) var permission = SFSpeechRecognizer.authorizationStatus()
     private(set) var requestingPermission = false
     private(set) var speechLanguages: [PhoneLanguage] = []
+    private(set) var dictationLocales: [String: Locale] = [:]
+    private(set) var installingSpeech: PhoneLanguage?
+    private(set) var installationMessage: String?
+    @ObservationIgnored private var inventory: Task<Void, Never>?
+    @ObservationIgnored private var inventoryID = UUID()
     private(set) var chatProblem: String?
+    private(set) var usesBundledModel = false
+    @ObservationIgnored private let compactModel = WatchModel()
+
+    var modelName: String { usesBundledModel ? "LFM2.5" : "Apple Intelligence" }
+
+    private func refreshModel() {
+        let problem = Self.modelProblem()
+        usesBundledModel = problem != nil && WatchWeights.supported && WatchWeights.file != nil
+        chatProblem = usesBundledModel ? nil : problem
+    }
+
+    func prepareForSpeech() async {
+        if usesBundledModel { await compactModel.prepareForSpeech() }
+    }
 
     init() {
         refresh()
@@ -33,14 +52,61 @@ final class OnDevice {
 
     func refresh() {
         refreshSpeech()
-        chatProblem = Self.modelProblem()
+        refreshModel()
+        if permission == .authorized { checkInventory() }
     }
 
     func refreshSpeech() {
         permission = SFSpeechRecognizer.authorizationStatus()
+        if permission != .authorized {
+            dictationLocales = [:]
+            inventory?.cancel()
+            inventory = nil
+            inventoryID = UUID()
+        }
         speechLanguages = permission == .authorized ? PhoneLanguage.allCases.filter {
-            Self.recognizer(for: $0.rawValue) != nil
+            dictationLocales[$0.rawValue] != nil || Self.recognizer(for: $0.rawValue) != nil
         } : []
+    }
+
+    private func checkInventory() {
+        #if DEBUG && targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["LUMI_SILENT"] != "1" else { return }
+        #endif
+        guard inventory == nil else { return }
+        let id = UUID()
+        inventoryID = id
+        inventory = Task { [weak self] in
+            let installed = await DeviceDictation.installed()
+            guard let self, self.inventoryID == id, !Task.isCancelled else { return }
+            self.inventory = nil
+            self.dictationLocales = installed
+            self.refreshSpeech()
+        }
+    }
+
+    func installDictation(_ language: PhoneLanguage) async {
+        guard permission == .authorized, installingSpeech == nil else { return }
+        installingSpeech = language
+        installationMessage = nil
+        defer { installingSpeech = nil }
+        do {
+            try await DeviceDictation.install(language)
+            inventory?.cancel()
+            inventory = nil
+            checkInventory()
+            await inventory?.value
+            guard dictationLocales[language.rawValue] != nil else {
+                throw RelayFailure("Die Sprache ist noch nicht bereit. Bitte prüfe die Verfügbarkeit erneut.")
+            }
+            installationMessage = "\(language.name) ist für lokales Diktat bereit."
+        } catch is CancellationError {
+            installationMessage = "Der Download wurde beendet."
+        } catch let failure as RelayFailure {
+            installationMessage = failure.message
+        } catch {
+            installationMessage = "Der Download ist fehlgeschlagen (Code \((error as NSError).code)). Prüfe Internet und freien Speicher."
+        }
     }
 
     func requestPermission() {
@@ -49,12 +115,29 @@ final class OnDevice {
             return
         }
         requestingPermission = true
-        SFSpeechRecognizer.requestAuthorization { @Sendable [weak self] _ in
-            Task { @MainActor in
-                self?.requestingPermission = false
-                self?.refresh()
-            }
+        Task { await finishRequest() }
+    }
+
+    func authorizeSpeech() async -> Bool {
+        guard !requestingPermission else { return false }
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            requestingPermission = true
+            await finishRequest()
+        } else {
+            refresh()
         }
+        if permission == .authorized && speechLanguages.count < PhoneLanguage.allCases.count {
+            await inventory?.value
+        }
+        return permission == .authorized
+    }
+
+    private func finishRequest() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() }
+        }
+        requestingPermission = false
+        refresh()
     }
 
     func answer(_ request: RelayRequest) async throws -> String {
@@ -129,13 +212,25 @@ final class OnDevice {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
             throw RelayFailure("Erlaube die Spracherkennung in Lumi auf dem iPhone.")
         }
-        guard let recognizer = Self.recognizer(for: locale) else {
-            throw RelayFailure("Die lokale Spracherkennung für diese Sprache ist auf dem iPhone nicht verfügbar.")
+        let installed = dictationLocales[locale]
+        if let recognizer = Self.recognizer(for: locale) {
+            let request = SFSpeechURLRecognitionRequest(url: url)
+            request.requiresOnDeviceRecognition = true
+            request.shouldReportPartialResults = false
+            do {
+                return try await SpeechJob().run(recognizer, request: request, language: locale)
+            } catch {
+                try Task.checkCancellation()
+                guard installed != nil else { throw error }
+            }
         }
-        let request = SFSpeechURLRecognitionRequest(url: url)
-        request.requiresOnDeviceRecognition = true
-        request.shouldReportPartialResults = false
-        return try await SpeechJob().run(recognizer, request: request, language: locale)
+        guard let installed else {
+            throw RelayFailure("Lade die Diktatsprache in Lumi unter „Lokale Spracherkennung“ auf dem iPhone.")
+        }
+        do { return try await DeviceDictation.recognize(.file(url), locale: installed) }
+        catch is CancellationError { throw CancellationError() }
+        catch let failure as RelayFailure { throw failure }
+        catch { throw RelayFailure(RecognitionIssue(error).description(for: locale)) }
     }
 
     private nonisolated static func translate(_ text: String, from source: String, to target: String) async throws -> String {
@@ -159,6 +254,12 @@ final class OnDevice {
     }
 
     private static func modelProblem() -> String? {
+        #if DEBUG && targetEnvironment(simulator)
+        let environment = ProcessInfo.processInfo.environment
+        if environment["LUMI_SILENT"] == "1", environment["LUMI_FORCE_COMPACT"] == "1" {
+            return "Textprüfung ohne Apple Intelligence"
+        }
+        #endif
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
@@ -176,8 +277,13 @@ final class OnDevice {
 
     private func chat(_ text: String, history: [RelayMessage],
                       firstSentence: @MainActor (String) -> Void) async throws -> String {
-        chatProblem = Self.modelProblem()
+        refreshModel()
         if let chatProblem { throw RelayFailure(chatProblem) }
+        // Choose from local availability before sending the prompt. Never
+        // forward an Apple model error or a declined response to another model.
+        if usesBundledModel {
+            return try await compactModel.answer(text, history: history) { _ in }
+        }
         let instructions = """
             Du bist Lumi. Antworte auf Deutsch, warm und direkt, als würdest du mit mir sprechen.
             Duze mich. Nutze ein bis zwei kurze Sätze ohne Markdown.
@@ -230,7 +336,7 @@ final class OnDevice {
             throw CancellationError()
         } catch {
             try Task.checkCancellation()
-            chatProblem = Self.modelProblem()
+            refreshModel()
             throw RelayFailure(chatProblem ?? "Das lokale Modell konnte nicht antworten. Versuche eine kürzere Frage.")
         }
     }

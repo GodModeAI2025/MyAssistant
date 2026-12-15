@@ -1,26 +1,52 @@
-# Mit Lumi auf der Apple Watch sprechen
+# Mit Lumi auf dem iPhone und der Apple Watch sprechen
 
-**Für die aktuelle Sprachverbindung auf iPhone und Watch denselben Build ab 0.3.0 (11) installieren.** Beginne mit der Verbindungsprüfung. Sie läuft ohne Mikrofon. Die Spracherkennung, die Stimme und die Zeit bis zur hörbaren Antwort sind auf dem eigenen Gerätepaar zu prüfen.
+**In 0.3.0 (12) gibt es zwei Gesprächsstarts.** Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl auf der Watch legt fest, wo eine freie Frage beantwortet wird. Sie schaltet das Mikrofon des iPhones nicht ein.
 
-## Vor dem ersten Wort
+| Du sprichst in … | So startest du | Wo antwortet Lumi? |
+| --- | --- | --- |
+| Das iPhone | **Auf dem iPhone sprechen → Gespräch starten** | Auf dem iPhone. Die Watch-Verbindung kann aus bleiben. |
+| Die Watch | **Lumi → Lumi Live → Lokal starten** | Auf der Watch. Das gekoppelte iPhone übernimmt die Spracherkennung. |
 
-<img src="Simulator/live-iphone-11.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-11.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
+Es kann immer nur ein Gespräch laufen. Beende es mit der roten Taste, bevor du das andere Gerät verwendest.
 
-Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
+## Direkt ins iPhone sprechen
 
-1. **Auf dem iPhone** unter **Lumi → Lumi Live** die **Watch-Verbindung** einschalten. Einmal **Spracherkennung erlauben** antippen und die Freigabe bestätigen. Warte auf „Deutsch ist bereit“. Fehlt Deutsch, tippe auf **Verfügbarkeit neu prüfen**. Falls du die Freigabe früher abgelehnt hast, führt der Link in die Einstellungen.
+<img src="Simulator/iphone-home-12.png" width="216" alt="Startseite mit der Mikrofontaste und ausgeschalteter Watch-Verbindung"> <img src="Simulator/iphone-gespraech-12.png" width="216" alt="Gespräch starten auf dem iPhone"> <img src="Simulator/iphone-uebersetzen-12.png" width="216" alt="Deutsch und Englisch in beide Richtungen auf dem iPhone">
+
+1. Tippe auf **Auf dem iPhone sprechen** gleich unter der Figur. Alternativ öffne in **Schreiben & übersetzen** oben rechts das Mikrofon. Das ausgewählte Sprachpaar wird übernommen.
+2. Lass **Gespräch** ausgewählt. Unter dem Regler-Symbol oben rechts kannst du vor dem Start eine installierte Stimme, das Tempo und die Sprechpause wählen.
+3. Tippe auf **Gespräch starten**. Bestätige bei der ersten Verwendung die Spracherkennung und den Mikrofonzugriff. Sprich, sobald **Höre zu** erscheint. Bei „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ werden 12 und 36 erwartet.
+4. Über die linke Mikrofontaste kannst du stummschalten. Tippe auf die Figur, um Lumi zu unterbrechen. Bei aktivem Echofilter kannst du auch dazwischenreden. Mit der roten Taste oder „Lumi, stopp“ beendest du das Gespräch.
+
+Für **Deutsch ↔ Englisch** oder **Deutsch ↔ Spanisch** wähle das Paar vor dem Start und tippe auf **Übersetzen starten**, wenn beide einverstanden sind. Bei einem unklaren Satz fragt Lumi nach der Sprache. Die Richtung wird beim nächsten Satz neu bestimmt. Für freie Sätze brauchst du in **Sprachpakete für Übersetzungen** das passende Paar.
+
+<img src="Simulator/iphone-antwort-12.png" width="212" alt="Layoutbeispiel einer Antwort mit Mikrofon und roter Taste"> <img src="Simulator/iphone-sprachwahl-12.png" width="212" alt="Layoutbeispiel der Nachfrage bei einem mehrdeutigen Satz"> <img src="Simulator/iphone-freigabe-12.png" width="212" alt="Layoutbeispiel einer fehlenden Mikrofonfreigabe">
+
+*Die drei unteren Bilder zeigen vorgegebene Texte im stummen Simulator. Spracherkennung, Ton und Antwortzeiten auf dem Gerät sind noch zu prüfen.*
+
+**Bei einem Problem** hilft die Zeile „Zuletzt“ mit der Meldung darunter. Fehlt der Mikrofonzugriff, öffne über den angezeigten Link die Einstellungen. Fehlt eine Sprache, gehe auf dem iPhone zu **Lumi Live → Lokale Spracherkennung → Diktatsprachen**. Diese Auswahl erscheint nach der Freigabe der Spracherkennung. Mit **Laden** forderst du Sprachdaten von Apple an. Das Diktat braucht ein eigenes Sprachpaket für die Erkennung. Die Übersetzungspakete sind davon unabhängig.
+
+**Im direkten Gespräch** verarbeitet Lumi die Eingabe auf dem iPhone. Bei freien Fragen verwendet es Apple Intelligence, falls verfügbar, sonst das in der App enthaltene LFM2.5. Die Einstellungen der Watch haben hier keine Wirkung. Nach einer Minute ohne Beitrag, spätestens nach einer Stunde, beim Verlassen der Ansicht oder beim Wechsel in den Hintergrund endet das Gespräch. Lumi verwirft den Verlauf.
+
+## Vor dem ersten Wort auf der Watch
+
+<img src="Simulator/iphone-live-12.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-12.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
+
+Für die aktuelle Beta auf beiden Geräten Build 12 installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
+
+1. **Auf dem iPhone** unter **Lumi → Lumi Live** die **Watch-Verbindung** einschalten. Einmal **Spracherkennung erlauben** antippen und die Freigabe bestätigen. Warte auf „Deutsch ist bereit“. Fehlt Deutsch, tippe auf **Verfügbarkeit neu prüfen** oder lade unter **Diktatsprachen** die deutsche Erkennung. Falls du die Freigabe früher abgelehnt hast, führt der Link in die Einstellungen.
 2. **Auf der Watch** oben links **Lumi → Lumi Live → Verbindung prüfen** öffnen. Zuerst fragt die Uhr die Bereitschaft des iPhones ab. Die Millisekunden gelten für diese Nachricht. Danach prüft die Uhr den Rückweg einer inhaltslosen Live-Nachricht. Warte auf **Live-Rückweg bestätigt**. Diese Prüfung öffnet weder das Mikrofon noch eine Erkennungssitzung und fragt keinen KI-Dienst an.
 3. **Für freie Fragen** unter **KI-Modell** wählen, wer antwortet. Rechnen, Uhrzeit, Packliste und bekannte Reisesätze funktionieren auch ohne zusätzliches Sprachmodell.
 
-<img src="Simulator/live-test-aus-11.png" width="172" alt="Die lokale Rückmeldung funktioniert trotz gesperrter Freigabe"> <img src="Simulator/live-test-11.png" width="172" alt="Rückweg mit eingeschalteter Watch-Verbindung bestätigt">
+<img src="Simulator/live-test-aus-12.png" width="172" alt="Die lokale Rückmeldung funktioniert trotz gesperrter Freigabe"> <img src="Simulator/live-test-12.png" width="172" alt="Rückweg mit eingeschalteter Watch-Verbindung bestätigt">
 
-*Stumme Simulatorprüfung. Die Uhr zeigt die Rückmeldung in Türkis. Darunter steht in Orange, was noch fehlt. Links ist die Verbindung nicht freigegeben, rechts fehlt die Freigabe für die Spracherkennung.*
+*Stumme Simulatorprüfung. Die Uhr zeigt die Rückmeldung in Türkis. Darunter steht in Orange, was noch fehlt. Links ist die Watch-Verbindung ausgeschaltet. Rechts ist sie eingeschaltet, die deutsche Spracherkennung ist noch nicht freigegeben.*
 
 | Auswahl | Wofür sie sich eignet |
 | --- | --- |
 | Apple Watch | Kurze Antworten auf einer arm64-Watch. [LFM2.5 einmal installieren](../README.md#watch-ki-einmal-einrichten). NobodyWho führt das Modell auf der Uhr aus. |
-| Automatisch | Für längere Gespräche mit einem geeigneten iPhone. Ist Apple Intelligence auf dem freigegebenen iPhone bereit, rechnet es bei der ersten freien Frage lokal. Sonst übernimmt das Watch-Modell, sofern installiert. |
-| iPhone | Freie Fragen immer lokal an ein unterstütztes iPhone mit aktivierter Apple Intelligence übergeben. |
+| Automatisch | Für längere Gespräche mit einem geeigneten iPhone. Ist das freigegebene iPhone mit einem lokalen Modell erreichbar, übernimmt es die erste freie Frage. Sonst übernimmt das Watch-Modell, sofern installiert. |
+| iPhone | Freie Fragen auf dem iPhone beantworten. Dort nutzt Lumi Apple Intelligence oder, wenn es fehlt, LFM2.5. |
 
 Ist noch kein Modell auf der Uhr installiert und das iPhone schon bereit, kannst du im Startbildschirm von Lumi Live gleich **iPhone für freie Fragen** wählen. Die Antwortquelle bleibt für freie Fragen im selben Gespräch erhalten. Wechselst du zwischen Text, Einzelaufnahme und Live, beginnt ein neues Gespräch. Die Watch kann auf dem Gerät getippte Fragen nach der Modelleinstellung auch ohne iPhone beantworten. **Für gesprochene Eingaben braucht sie weiterhin das gekoppelte iPhone.**
 
@@ -110,7 +136,7 @@ Nach dem Beenden mit der roten Taste zeigt **Letzte Zeit** die letzte verfügbar
 | iPhone nicht erreichbar | Beide Apps öffnen, Geräte zusammenhalten und **Verbindung prüfen** wiederholen. Auf beiden Geräten dieselbe Beta verwenden. |
 | Freigabe aus | Auf dem iPhone unter **Lumi Live** die Watch-Verbindung einschalten. |
 | Deutsch noch nicht bereit | Auf dem iPhone Spracherkennung und Verfügbarkeit der Sprache prüfen. Text bleibt über **Ein Satz & Text** erreichbar. |
-| Freie Fragen benötigen ein Modell | **KI-Modell** öffnen. Watch-Modell installieren oder bei verfügbarer Apple Intelligence **Automatisch** wählen. |
+| Freie Fragen benötigen ein Modell | **KI-Modell** öffnen. Watch-Modell installieren oder mit freigegebenem iPhone **Automatisch** wählen. |
 | „Zuletzt · Verbindung zum iPhone“ oder WC-Code | „Verbindung prüfen“ öffnen. Steht dort nur „iPhone erreicht“, fehlt die Bestätigung über den Live-Kanal. |
 | „Zuletzt · iPhone bereit“, „Warte auf Mikrofon“ oder AV-Code | Bei einer Systemunterbrechung erst das andere Gespräch beenden. Am Handgelenk die Mikrofonfreigabe und den Tonweg prüfen. Dann neu starten oder **Satzweise sprechen** wählen. |
 | „Zuletzt · Erkennung auf dem iPhone“ | In **Lumi Live** auf dem iPhone die angezeigte Sprache prüfen. Zur Eingrenzung die Meldung mit Code und dem letzten Schritt festhalten. |
@@ -128,7 +154,7 @@ Das iPhone liefert auch erkannte Texte auf dem Antwortweg der Uhr zurück. Dafü
 
 Die Watch erkennt den Redebeginn und hält 240 ms Vorlauf im Speicher, damit der erste Laut erhalten bleibt. Sie schickt kurze Abschnitte unmittelbar über [WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata%28_%3Areplyhandler%3Aerrorhandler%3A%29) an das iPhone. Das iPhone verlangt lokale Spracherkennung. Zwischenstände sind nur für Textanzeige und Pausensteuerung bestimmt. Erst ein bestätigter Satz kann einen Befehl auslösen.
 
-Endet die Erkennung vorzeitig, kann das iPhone denselben vollständigen Satz einmal lokal aus dem begrenzten Arbeitsspeicher neu auswerten. In **Ein Satz** bleibt die temporäre Datei bis zum Ende der Verarbeitung lesbar. Danach wird sie auch bei Abbruch oder Fehler entfernt.
+Endet die Erkennung vorzeitig, kann das iPhone denselben vollständigen Satz einmal lokal aus dem begrenzten Arbeitsspeicher neu auswerten. Auf beiden Wegen prüft Lumi, ob Daten für [lokales Diktat](https://developer.apple.com/documentation/speech/dictationtranscriber) installiert sind. Sind sie vorhanden, kann der [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer) diesen Schritt übernehmen. Einen [Download der Diktatsprache](https://developer.apple.com/documentation/speech/assetinventory) startet Lumi nur über **Laden**. In **Ein Satz** bleibt die temporäre Datei bis zum Ende der Verarbeitung lesbar. Danach wird sie auch bei Abbruch oder Fehler entfernt.
 
 Für den Dolmetscher prüft das iPhone denselben Beitrag nacheinander in beiden Sprachen. [Apples Spracherkennung](https://developer.apple.com/documentation/speech/sfspeechrecognizer) ist pro Instanz auf eine Sprache eingestellt. Der erste Durchgang beginnt beim Sprechen. Der zweite verwendet nach dem Satzende denselben begrenzten Speicherpuffer. Danach wird der Puffer verworfen. In **Ein Satz** verwenden beide Durchgänge dieselbe temporäre Datei. Mögliche Texte werden anhand des Satzbuchs, [Sprachwahrscheinlichkeiten](https://developer.apple.com/documentation/naturallanguage/nllanguagerecognizer) und der Erkennungswerte verglichen. Eine unklare Wahl pausiert die Eingabe. Zwei Durchgänge können zusätzliche Wartezeit verursachen. Die tatsächliche Erkennungsqualität und Wartezeit müssen noch mit gesprochenen Sätzen geprüft werden.
 

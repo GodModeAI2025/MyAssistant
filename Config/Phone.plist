@@ -22,8 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Wenn du auf diesem iPhone ein Gespräch startest, hört Lumi über das Mikrofon zu und antwortet oder übersetzt. Die Sprache bleibt auf diesem iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Lumi erkennt deine gesprochenen Sätze von der Apple Watch auf diesem iPhone, im lokalen Live-Gespräch auch während du sprichst.</string>
+	<string>Lumi erkennt deine Sätze vom iPhone oder von der Apple Watch lokal auf diesem iPhone, damit du sprechen und übersetzen kannst.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

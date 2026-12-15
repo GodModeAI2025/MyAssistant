@@ -7,12 +7,13 @@ struct LocalAnswer {
 }
 
 struct WatchAssistant {
+    enum Host { case watch, phone }
     private(set) var packing = false
     private var lastNumber: Decimal?
     private var lastGreeting: String?
     private var lastSmallTalk: String?
 
-    mutating func answer(_ text: String, cards: inout Cards, animal: Companion = .bird) -> LocalAnswer? {
+    mutating func answer(_ text: String, cards: inout Cards, animal: Companion = .bird, host: Host = .watch) -> LocalAnswer? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?, ")))
         let clean = trimmed.replacingOccurrences(of: #"^(?:hey[,\s]+)?lumi[,\s]+(?=\S)"#, with: "",
                                                 options: [.regularExpression, .caseInsensitive])
@@ -29,8 +30,9 @@ struct WatchAssistant {
             lastGreeting = greeting
             return LocalAnswer(text: greeting, pose: .joy)
         case "wer bist du", "wie heißt du", "wie heisst du", "wie ist dein name", "wer bist du denn":
-            let intro = animal == .bird ? "Ich bin Lumi, der Vogel auf deiner Uhr. Was liegt an?"
-                : "Ich bin Lumi, das Eichhörnchen auf deiner Uhr. Was machen wir heute?"
+            let place = host == .phone ? "auf deinem iPhone" : "auf deiner Uhr"
+            let intro = animal == .bird ? "Ich bin Lumi, der Vogel \(place). Was liegt an?"
+                : "Ich bin Lumi, das Eichhörnchen \(place). Was machen wir heute?"
             return LocalAnswer(text: intro, pose: .joy)
         case "wie geht es dir", "wie geht's dir", "wie gehts dir", "wie geht's", "wie gehts", "alles gut bei dir":
             let options = animal == .bird
@@ -40,6 +42,9 @@ struct WatchAssistant {
             lastSmallTalk = reply
             return LocalAnswer(text: reply, pose: .joy)
         case "hilfe", "was kannst du", "was kannst du alles":
+            if host == .phone {
+                return LocalAnswer(text: "Frag mich etwas, lass mich rechnen oder sag „Zeig mir Freude“.", pose: .read)
+            }
             return LocalAnswer(text: "Frag mich „Was ist 17 mal 6?“ oder sag „Zeig mir Freude“. Für freie Fragen kannst du ein Modell wählen.", pose: .read)
         case "danke", "danke lumi", "vielen dank": return LocalAnswer(text: "Sehr gern!", pose: .joy)
         case "wie spät ist es", "wie viel uhr ist es", "uhrzeit":

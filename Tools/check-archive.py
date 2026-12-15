@@ -60,15 +60,27 @@ models = list(phone.rglob('*.gguf'))
 require(len(models) == 1 and models[0].parent == phone / 'WatchModel', 'GGUF must be on the iPhone only')
 require(digest(models[0]) == '3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d', 'model SHA-256')
 root = Path(__file__).resolve().parents[1]
-if version[0] != '0.3.0' or int(version[1]) >= 11:
+if version[0] != '0.3.0' or int(version[1]) >= 12:
     for bundle, source, key in [
         (watch, 'Lumi', 'NSMicrophoneUsageDescription'),
         (phone, 'Phone', 'NSSpeechRecognitionUsageDescription'),
+        (phone, 'Phone', 'NSMicrophoneUsageDescription'),
     ]:
         expected = plistlib.loads((root / 'Config' / (source + '.plist')).read_bytes()).get(key)
         actual = plistlib.loads((bundle / 'Info.plist').read_bytes()).get(key)
         require(expected and actual == expected, 'missing or stale ' + key)
-    print('Watch microphone and iPhone speech permission descriptions verified')
+    print('Watch microphone, iPhone microphone and speech permission descriptions verified')
+    executable = (phone / 'LumiPhone').read_bytes()
+    require(all(marker not in executable for marker in
+                [b'LUMI_PHONE_LAYOUT', b'LUMI_SILENT', b'LUMI_FORCE_COMPACT']),
+            'simulator voice control in iPhone release')
+    require(b'ggml' in executable and b'nobodywho' in executable.lower(),
+            'iPhone inference engine missing')
+    print('iPhone local engine present without simulator controls')
+elif version == ('0.3.0', '11'):
+    # This version only received speech from the Watch.
+    for bundle, key in [(watch, 'NSMicrophoneUsageDescription'), (phone, 'NSSpeechRecognitionUsageDescription')]:
+        require(plistlib.loads((bundle / 'Info.plist').read_bytes()).get(key), 'missing ' + key)
 if version[0] == '0.3.0' and int(version[1]) <= 10:
     for folder, extension, count in [('Characters', 'png', 173), ('Shake', 'jpg', 462)]:
         resources = list((watch / folder).rglob('*.' + extension))

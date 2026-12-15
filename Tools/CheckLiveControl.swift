@@ -12,13 +12,14 @@ enum PhoneLanguage: String {
 @MainActor
 final class OnDevice {
     var speechLanguages: [PhoneLanguage] = []
+    let dictationLocales: [String: Locale] = [:]
     private(set) var refreshes = 0
     func refreshSpeech() { refreshes += 1 }
 }
 
 @MainActor
 final class LiveUtterance {
-    init(turn: UUID, language: String, interpreting: Bool,
+    init(turn: UUID, language: String, interpreting: Bool, dictation: [String: Locale],
          send: @escaping @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void) throws {
         fatalError("Control messages must not open a recognizer")
     }
@@ -54,13 +55,13 @@ struct CheckLiveControl {
         let device = OnDevice()
 
         func send(_ event: LivePacket.Event, _ id: UUID, _ number: Int = 0,
-                  text: String = "", enabled: Bool = true) throws -> LivePacket.Event? {
+                  text: String = "", enabled: Bool = true, onPhone: Bool = false) throws -> LivePacket.Event? {
             var packet = LivePacket(id, event, text: text)
             packet.sequence = number
             precondition(packet.valid && !packet.addressedToWatch && LiveRoute.local.allows(packet))
             let received = try Wire.unpack(LivePacket.self, Wire.pack(packet))
             var answers = [Data]()
-            phone.receive(received, enabled: enabled, allowOpenAI: false, device: device) {
+            phone.receive(received, enabled: enabled, allowOpenAI: false, device: device, phoneInUse: onPhone) {
                 answers.append($0)
             }
             precondition(answers.count == 1)
@@ -70,6 +71,11 @@ struct CheckLiveControl {
 
         let check = try send(.check, UUID(), enabled: false)
         precondition(check == .ready && phone.route == nil && device.refreshes == 0)
+        let occupied = try send(.local, UUID(), text: "de-DE", onPhone: true)
+        let occupiedPair = try send(.interpret, UUID(), text: "en-GB", onPhone: true)
+        let pressureCheck = try send(.check, UUID(), onPhone: true)
+        precondition(occupied == .problem && occupiedPair == .problem && pressureCheck == .ready)
+        precondition(phone.route == nil && device.refreshes == 0)
         let denied = try send(.local, UUID(), text: "de-DE", enabled: false)
         precondition(denied == .problem && phone.route == nil && device.refreshes == 0)
         let unavailable = try send(.local, UUID(), text: "de-DE")
@@ -98,7 +104,7 @@ struct CheckLiveControl {
         precondition(ended == nil && phone.route == nil)
         let postClose = try send(.ping, next, 2)
         precondition(postClose == .close && phone.route == nil)
-        print("13 local control exchanges passed. No recognizer, second channel, microphone or cloud.")
+        print("16 local control exchanges passed. No recognizer, second channel, microphone or cloud.")
     }
 }
 #endif

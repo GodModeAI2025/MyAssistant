@@ -436,7 +436,7 @@ private struct ConversationOptions: View {
             }
             Section {
                 Text(talk.relay.availability.maySend ? "iPhone verbunden" : "iPhone nicht verbunden")
-                if let name = SpeechOutput.voiceName(language: talk.outputLocale) { Text("Stimme · \(name)") }
+                if let name = SpeechVoices.voiceName(language: talk.outputLocale) { Text("Stimme · \(name)") }
             } footer: {
                 Text("Beim Schließen wird der Verlauf verworfen. Gespeicherte Karten bleiben erhalten.")
             }

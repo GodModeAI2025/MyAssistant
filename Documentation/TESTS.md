@@ -1,5 +1,24 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
+## Build 12 auf dem Mac
+
+**Direkt auf dem iPhone sprechen** ist neu. Bis einschließlich Build 11 konnte das iPhone in Lumi nur die Eingabe der Watch verarbeiten oder getippte Fragen annehmen. [Die bebilderte Anleitung](LIVE.md#direkt-ins-iphone-sprechen) zeigt die beiden Gesprächsstarts und die Freigaben.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Stumme iPhone-Ansicht im Simulator | Auf dem iPhone 18 Pro Max und dem iPhone 17e mit iOS 27.2 ließ sich der Gesprächsbildschirm bei ausgeschalteter Watch-Verbindung öffnen. Beide zeigten die Wahl für Deutsch ↔ Englisch. Die Ansichten für Antwort, Sprachwahl und fehlenden Zugriff zeigen vorgegebene Texte. Die Tasten der Sprachwahl und der Link in die Einstellungen haben 46 Punkte Höhe. |
+| Texteingabe auf dem iPhone | Die Frage nach 15 Prozent von 80 ergab 12, „Und mal drei?“ ergab 36. Auf dem simulierten iPhone 18 Pro Max beantwortete das mitgelieferte LFM2.5 zwei getippte Fragen mit Paris und Rom. Dafür wurde im Debug-Build die Auswahl des kleinen Modells erzwungen. |
+| Swift Testing | 96 Tests in 16 Testsuiten im Debug-Modus und im Release-Modus aus einem frischen Git-Export bestanden. Die Audiosuite war ausgeschlossen. Geprüft wurden unter anderem verspätete Freigaben, verworfene Antworten, unterbrochene Textausgabe, Sprachwahl, regionale Varianten und die Begrenzung des Verlaufs. |
+| Gekoppelte Simulatoren | Die 46-mm-Watch erreichte das iPhone 18 Pro Max bei ausgeschalteter Watch-Verbindung nach 906 ms und bei eingeschalteter Verbindung nach 791 ms. Beide Male kam auch die Bestätigung über den Live-Kanal. Die zweite Anzeige wies auf die fehlende Freigabe für die deutsche Erkennung hin. Die Zeiten messen nur die Statusabfrage. [Bilder der Prüfung](LIVE.md#vor-dem-ersten-wort-auf-der-watch) |
+| Verbindungslogik | [CheckLiveControl.swift](../Tools/CheckLiveControl.swift) prüfte 16 Steuernachrichten. Läuft auf dem iPhone ein Gespräch, werden ein neuer Watch-Dialog und eine neue Watch-Übersetzung abgelehnt. Die Verbindungsprüfung bleibt möglich. |
+| NobodyWho | Aus dem Git-Export ließen sich die vorbereiteten Bibliotheken für beide Geräte, beide Simulatoren und den Mac verifizieren. Das lokale Modell auf dem Mac lieferte Paris und Rom, akzeptierte einen Abbruch nach dem ersten Textfragment und ließ sich neu laden. Nach zweimaligem Vorladen wurde das Modell wiederverwendet. |
+| Signiertes Archiv | Xcode baute 0.3.0 (12) für iPhone (arm64), Watch und Widget (arm64 und arm64_32). Die Watch-App hatte vor dem Ausdünnen 65.372.835 Byte. Der Archivcheck bestätigte die Berechtigungstexte, Signaturen, Datenschutzangaben, das iPhone-Modell mit Prüfsumme, alle Bildfolgen und den Ausschluss der Simulatorhilfen. |
+| Dienst und Webseite | Zehn Tests mit simulierten Anbietern bestanden. Alle lokalen Links, beide Figuren, drei Beispiele und 157 WebP-Dateien wurden geprüft. |
+
+<img src="Simulator/iphone-lfm-text-12.png" width="216" alt="Getippte Fragen nach den Hauptstädten Frankreichs und Italiens mit den Antworten Paris und Rom">
+
+**Auf dem echten Gerät offen** sind Mikrofonstart, Erkennungsqualität, Stimmklang, Echo, Unterbrechungen und die Zeit bis zur hörbaren Antwort. Bei diesen Prüfungen blieben Mikrofon, Sprach- und Tonausgabe aus. Es gab keine Anfragen an KI-Dienste.
+
 ## Build 11 auf dem Mac
 
 **Lumi Live und Einzelbeiträge** haben getrennte Wege. Für **Lokal starten** antwortet das iPhone direkt auf die Nachricht der Uhr. Bei **Ein Satz** und beim satzweisen Übersetzen löschte die frühere iPhone-Version die Datei bereits bei der Rückgabe ihres Pfads. Der Fehler ließ sich mit einer Textdatei nachstellen. Sie war direkt nach der Übergabe nicht mehr lesbar. Die neue Funktion behält die Datei während der asynchronen Verarbeitung und räumt bei Erfolg, Fehler und Abbruch auf.
@@ -163,6 +182,8 @@ Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/
 - Ein signiertes Archiv und eine TestFlight-Freigabe belegen noch keine Installation auf einem echten Gerätepaar.
 
 ## Stiller Gerätecheck
+
+**Nur am iPhone** kannst du mit ausgeschalteter Watch-Verbindung **Auf dem iPhone sprechen** öffnen, das Sprachpaar wechseln und wieder zurückgehen. Lass dabei die Starttaste unberührt. Für einen reinen Texttest öffne **Schreiben & übersetzen** und tippe „Was sind fünfzehn Prozent von achtzig?“ und danach „Und mal drei?“ ein.
 
 1. In [TestFlight](https://testflight.apple.com/) auf dem gekoppelten iPhone Lumi installieren. In den App-Details unter **Informationen** prüfen, ob du die Watch-App noch installieren oder aktualisieren musst. Auf der Uhr **Lumi → Ton** ausschalten. Für den stillen Check Tastatur, Galerie und Verbindungsprüfung benutzen.
 2. **Gespräch → Text eingeben → Rechnen → Ganz lesen**. Nach dem Zurückgehen **Fragen** tippen. Erwartet werden 12 und die Quelle **Watch**. „Und mal 3?“ sollte 36 ergeben.

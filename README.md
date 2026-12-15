@@ -9,8 +9,18 @@
 ## Privat mit TestFlight starten
 
 1. Öffne deine persönliche Einladung auf dem gekoppelten iPhone und installiere Lumi in [TestFlight](https://testflight.apple.com/). Öffne dort die App-Details. Unter **Informationen** kannst du die Watch-App auf einer kompatiblen Uhr installieren oder aktualisieren. Kontrolliere, dass auf beiden Geräten derselbe Build läuft. Es gibt keinen öffentlichen Beta-Link.
-2. Du brauchst mindestens iOS 26 und watchOS 26. Der Build enthält **arm64 und arm64_32**. Das lokale Sprachmodell läuft nur auf arm64, beispielsweise auf der Series 9 oder Ultra 2. Auf arm64_32 bleiben die lokalen Befehle und Reisesätze verfügbar. Für freie Fragen kannst du ein unterstütztes iPhone mit aktivierter Apple Intelligence wählen. Siehe [Apples Erläuterung zur Architektur](https://developer.apple.com/videos/play/wwdc2025/334/?time=955).
+2. Du brauchst mindestens iOS 26 und watchOS 26. Der Build enthält **arm64 und arm64_32**. Das lokale Sprachmodell läuft nur auf arm64, beispielsweise auf der Series 9 oder Ultra 2. Auf arm64_32 bleiben die lokalen Befehle und Reisesätze verfügbar. Für freie Fragen kannst du das iPhone mit Apple Intelligence oder dem mitgelieferten LFM2.5 wählen. Siehe [Apples Erläuterung zur Architektur](https://developer.apple.com/videos/play/wwdc2025/334/?time=955).
 3. Für einen lautlosen Einstieg öffne zuerst oben links **Lumi** und schalte **Ton** aus. Unter **KI-Modell** ist die Apple Watch voreingestellt. Für die ersten Textversuche benötigst du weder Mikrofonfreigabe noch ein Dienstkonto.
+
+## Direkt auf dem iPhone sprechen
+
+Ab **0.3.0 (12)** öffnet **Auf dem iPhone sprechen** auf der Startseite ein eigenes Gespräch. Die Watch-Verbindung kann aus bleiben. Dasselbe Ziel erreichst du unter **Lumi Live** und über das Mikrofon in **Schreiben & übersetzen**.
+
+1. Wähle **Gespräch** oder ein Sprachpaar. Tippe auf **Gespräch starten** oder **Übersetzen starten**. Bestätige beim ersten Mal Spracherkennung und Mikrofon.
+2. Sprich nach **Höre zu**. Probiere „Was sind fünfzehn Prozent von achtzig?“ und anschließend „Und mal drei?“. Dafür brauchst du kein zusätzliches Modell.
+3. Ein Tipp auf die Figur unterbricht die Antwort. Die linke Taste schaltet das Mikrofon stumm, die rote beendet das Gespräch. Beim Verlassen der Ansicht endet es ebenfalls.
+
+Die lokale Erkennung läuft auf diesem iPhone. Die Figur bewegt sich beim Antworten. Oben rechts kannst du vor dem Gespräch Stimmen, Tempo und Sprechpause einstellen. [Bilder und Hilfe zum iPhone](Documentation/LIVE.md#direkt-ins-iphone-sprechen)
 
 ## In beide Richtungen übersetzen
 
@@ -28,10 +38,10 @@ Für **Deutsch ↔ Spanisch** gilt derselbe Ablauf. Bei Unsicherheit fragt Lumi 
 
 ## Mit der Uhr sprechen
 
-**Mit 0.3.0 (11) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
+**Für 0.3.0 (12) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
 
 1. Öffne auf dem iPhone **Lumi → Lumi Live**. Schalte **Watch-Verbindung** ein und wähle **Spracherkennung erlauben**. Warte, bis Deutsch bereit ist.
-2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Warte auf **Live-Rückweg bestätigt**. „Freigabe aus“ bedeutet, dass die Watch-Verbindung am iPhone noch ausgeschaltet ist. Der Test verwendet kein Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** ein verfügbares iPhone mit Apple Intelligence.
+2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Warte auf **Live-Rückweg bestätigt**. „Freigabe aus“ bedeutet, dass die Watch-Verbindung am iPhone noch ausgeschaltet ist. Der Test verwendet kein Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** das verbundene iPhone.
 3. Für das Gespräch **Ton** einschalten und **Lokal starten** antippen. Erst dann fragt die Uhr nach der Mikrofonfreigabe. Warte auf **Höre zu**. Mit „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ kannst du auch ohne Sprachmodell beginnen.
 4. Tippe zum Unterbrechen auf die Figur. Bei aktivem Echofilter kannst du auch dazwischenreden. Mit „Lumi, stopp“ oder der **roten Taste** beendest du das lokale Gespräch. **Letzte Zeit** zeigt danach technische Zeitwerte für die letzte Antwort.
 
@@ -64,8 +74,8 @@ Das iPhone enthält die 219 MB große Modelldatei bereits. Auf der Uhr brauchst 
 Unter **Lumi → KI-Modell** gibt es drei Einstellungen für freie Fragen. Die Figur bewegt sich immer auf der Watch. Rechnen, Packliste und bekannte Reisesätze verarbeitet die Uhr sofort selbst.
 
 - **Apple Watch** ist voreingestellt. Auf unterstützten Uhren arbeitet LFM2.5 lokal. Gut für kurze Textfragen ohne iPhone. Prüfe wichtige Fakten.
-- **Automatisch** nutzt für freie Fragen das lokale Modell des iPhones, wenn die Watch-Verbindung eingeschaltet, das iPhone erreichbar und Apple Intelligence bereit ist. Ansonsten bleibt die Anfrage auf der Uhr. Das Gerät wird bei der ersten freien Frage festgelegt. Auch wenn die Verbindung danach wechselt, bleibt der Verlauf auf dem gewählten Gerät. Über **… → Neu beginnen** lässt sich die Wahl erneut treffen.
-- **iPhone** wählt Apple Intelligence direkt. Das eignet sich für längere Antworten und Rückfragen. Bei unterbrochener Verbindung zeigt die Uhr einen Hinweis. Du entscheidest, ob du die letzte Frage auf der Uhr erneut stellen möchtest.
+- **Automatisch** nutzt für freie Fragen das lokale Modell des iPhones, wenn die Watch-Verbindung eingeschaltet, das iPhone erreichbar und ein lokales Modell bereit ist. Ansonsten bleibt die Anfrage auf der Uhr. Das Gerät wird bei der ersten freien Frage festgelegt. Auch wenn die Verbindung danach wechselt, bleibt der Verlauf auf dem gewählten Gerät. Über **… → Neu beginnen** lässt sich die Wahl erneut treffen.
+- **iPhone** wählt das lokale Modell auf dem Telefon. Auf geeigneten Geräten nutzt Lumi Apple Intelligence. Ist es für Deutsch nicht verfügbar, rechnet das mitgelieferte LFM2.5 mit NobodyWho direkt auf dem iPhone. Bei unterbrochener Verbindung zeigt die Uhr einen Hinweis. Du entscheidest, ob du die letzte Frage auf der Uhr erneut stellen möchtest.
 
 Die drei Einstellungen verwenden keine Cloud. Für gesprochene Eingaben nutzt Lumi die lokale Spracherkennung des iPhones. Text funktioniert auf einer eingerichteten Uhr auch ohne iPhone.
 
@@ -79,16 +89,17 @@ Die drei Einstellungen verwenden keine Cloud. Für gesprochene Eingaben nutzt Lu
 | Rechnen, Uhrzeit und Datum | Regelbasiert auf beiden Geräten |
 | Packliste und gespeicherte Sprachkarten | Auf der Watch |
 | 31 Reisesätze pro Sprachpaar in beiden Richtungen | Auf beiden Geräten für Deutsch mit Englisch oder Spanisch |
-| Lokales Vorlesen | Installierte Systemstimmen auf der Watch |
+| Lokales Vorlesen | Installierte Systemstimmen auf dem Gerät, auf dem du sprichst |
 | Einzelne Aufnahme | Kurzer Beitrag auf der Watch, lokale Transkription auf dem gekoppelten iPhone |
-| Lumi Live lokal | Die Watch sendet während des Sprechens kurze Abschnitte an die lokale Spracherkennung des iPhones. Die Watch spricht die Antwort. |
+| Direkt auf dem iPhone | Mikrofon, Spracherkennung, Antwort und Stimme auf demselben iPhone. Keine Watch erforderlich. |
+| Lumi Live auf der Watch | Die Watch sendet während des Sprechens kurze Abschnitte an die lokale Spracherkennung des iPhones. Die Watch spricht die Antwort. |
 | OpenAI Live | Laufender Mikrofonton über das iPhone an OpenAI, KI-Stimme zurück zur Watch. Separat einzurichten und standardmäßig aus. |
 | Freie Übersetzung | Apple Translation mit installierten Sprachpaketen auf dem iPhone |
-| Offene Fragen auf der Watch | Auf arm64 standardmäßig NobodyWho mit LFM2.5, auf Wunsch Apple Foundation Models auf dem iPhone |
-| Offene Fragen im iPhone-Chat | Apple Foundation Models auf einem unterstützten iPhone mit aktivierter Apple Intelligence |
+| Offene Fragen auf der Watch | Auf arm64 standardmäßig NobodyWho mit LFM2.5, auf Wunsch das lokale Modell auf dem iPhone |
+| Offene Fragen im iPhone-Chat | Apple Foundation Models für Deutsch, sonst LFM2.5 mit NobodyWho. Dasselbe gilt für den direkten Sprachmodus. |
 | Optionales Claude-Gespräch | Separat gewählter Textdienst über das iPhone. Standardmäßig aus |
 
-Die Systemeingabe der Uhr ist unabhängig vom Aufnahmeweg der App. Die Verfügbarkeit von Tastatur und Diktat hängt vom Gerätesystem ab. Für gesprochene Beiträge über den Aufnahmebutton von Lumi muss das iPhone erreichbar und die lokale Spracherkennung freigegeben sein. Die iPhone-App zeigt die verfügbaren Sprachen an.
+Die Systemeingabe der Uhr ist unabhängig vom Aufnahmeweg der App. Die Verfügbarkeit von Tastatur und Diktat hängt vom Gerätesystem ab. Für gesprochene Beiträge über den Aufnahmebutton der Watch muss das iPhone erreichbar und die lokale Spracherkennung freigegeben sein. Die iPhone-App zeigt die verfügbaren Sprachen an.
 
 ## Bedienung auf der Uhr
 
@@ -119,7 +130,7 @@ Die drei Tasten auf der Startseite öffnen links Übersetzungen und Satzbuch, in
 - LFM2.5 ist ein sehr kleines Modell. Gerade auf Deutsch können Antworten falsch oder unverständlich sein. Ein bewusster Modellwechsel löscht den Gesprächsverlauf. Über **… → Antwortzeit** kannst du die Zeit bis zum ersten Text ablesen.
 - Für **Ein Satz** werden temporäre Aufnahmen im regulären Ablauf nach der Übergabe auf der Watch und nach der Erkennung auf dem iPhone gelöscht. **Lumi Live** verarbeitet Abschnitte im Arbeitsspeicher. Die App stellt fehlgeschlagene Sprachbeiträge nicht in eine Warteschlange. Für den optionalen Internetmodus gelten zusätzlich die [Angaben zu OpenAI Live](Service/LIVE.md).
 - Beim Schließen der Gesprächsansicht verwirft die Watch den Verlauf. Packliste, explizit gespeicherte Sprachkarten und Einstellungen bleiben lokal erhalten. Beim Absenken werden Gesprächsinhalte verborgen. Nur bei ausdrücklich gewähltem **Länger aktiv** läuft ein lokales Live-Gespräch weiter.
-- Die iPhone-Verbindung, lokale Spracherkennung, Sprachpakete und Modellverfügbarkeit sind getrennte Voraussetzungen. Eine fehlende Funktion aktiviert keine Cloud.
+- Die Watch-Verbindung, die lokale Spracherkennung, Übersetzungspakete und Modellverfügbarkeit haben jeweils eigene Einstellungen. Für das direkte iPhone-Gespräch bleibt die Watch-Verbindung optional. Eine fehlende Funktion aktiviert keine Cloud.
 - Für Claude gibt es eine [separate Dienstanleitung](Service/README.md). Ein eigener HTTPS-Dienst, ein Geräte-Token, die Freigabe am iPhone und die ausdrückliche Auswahl auf der Watch sind erforderlich. Übergeben werden der aktuelle Chattext und bis zu vier frühere Fragen an das Modell mit den zugehörigen Antworten. Lokale Listenbefehle und Übersetzungen werden nicht als Modellverlauf angehängt.
 - Die mitgelieferten Hörbeispiele bleiben unter **Lumi → Beispiele**. Sie sind von den frei eingegebenen Beiträgen getrennt. Antwortqualität und Speicherbedarf auf der echten Uhr, die Spracherkennung und der Klang sind noch offen. Die [Testnotizen](Documentation/TESTS.md) dokumentieren auch Fehlantworten im Simulator.
 
@@ -134,7 +145,7 @@ bash Tools/prepare.sh
 open Lumi.xcodeproj
 ```
 
-- Für den Simulator das Schema **LumiPhone** mit dem iPhone und anschließend **Lumi** mit der gekoppelten simulierten Watch verwenden. Die Umgebungsvariable `LUMI_SILENT=1` schaltet den Ton in der Debug-Version der simulierten Watch aus. Das zusätzliche Schema **LumiRelease** startet die optimierte Watch-App. Hier für einen stillen Test vor der ersten Frage **Lumi → Ton** ausschalten.
+- Für den Simulator das Schema **LumiPhone** mit dem iPhone und anschließend **Lumi** mit der gekoppelten simulierten Watch verwenden. Die Umgebungsvariable `LUMI_SILENT=1` schaltet den Ton in der Debug-Version der simulierten Watch aus und sperrt den Gesprächsstart auf dem simulierten iPhone. Das zusätzliche Schema **LumiRelease** startet die optimierte Watch-App. Hier für einen stillen Test vor der ersten Frage **Lumi → Ton** ausschalten.
 - Für eigene Geräte in allen drei Targets dasselbe Entwicklungsteam eintragen. Verwende eigene Bundle-IDs anstelle von `de.lumi.studio` und passe auch `WKCompanionAppBundleIdentifier` an. Die Kennungen der Watch und des Widgets bauen auf der iPhone- bzw. Watch-ID auf. Die gemeinsame [project.yml](project.yml) lässt sich mit `xcodegen generate` neu erzeugen. Das überschreibt direkt in Xcode geänderte Projekteinstellungen.
 - Die Watch-App ist in **LumiPhone** eingebettet. Komplikationen sind Teil der Watch-App. Der Cloud-Dienst ist optional.
 

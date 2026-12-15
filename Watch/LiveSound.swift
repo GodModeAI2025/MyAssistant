@@ -2,6 +2,12 @@ import AVFoundation
 import Foundation
 import Synchronization
 
+#if os(iOS)
+private typealias LiveAudioSession = PhoneTurnAudio
+#else
+private typealias LiveAudioSession = WatchTurnAudio
+#endif
+
 /// Read from the input tap without taking a lock. Odd generations are muted.
 /// A fast mute/unmute must not release any already queued fragment.
 private final class CaptureState: Sendable {
@@ -30,14 +36,14 @@ private struct CaptureBlock: Sendable {
 private struct OwnedBuffer: @unchecked Sendable {
     let value: AVAudioPCMBuffer
 
-    @available(watchOS 27, *)
+    @available(iOS 27, watchOS 27, *)
     init(_ input: AVReadOnlyAudioPCMBuffer) {
         value = AVAudioPCMBuffer(copying: input)
     }
 
     init?(copying input: AVAudioPCMBuffer) {
         guard input.frameLength > 0 else { return nil }
-        if #available(watchOS 27, *) {
+        if #available(iOS 27, watchOS 27, *) {
             value = AVAudioPCMBuffer(copying: input)
             return
         }
@@ -62,7 +68,7 @@ private enum LiveSoundError: LocalizedError {
         switch self {
         case .preparation: "Live kann das Mikrofon nicht öffnen. Prüfe die Audioverbindung."
         case .conversion: "Dieses Tonformat ist für Live gerade nicht verfügbar."
-        case .lag: "Die Uhr kommt nicht hinterher. Bitte starte erneut."
+        case .lag: "Die Verarbeitung kommt nicht hinterher. Bitte starte erneut."
         case .noVoice: "Keine passende Stimme. Wähle eine andere Stimme in Lumi."
         case .empty: "Die Systemstimme hat keine Antwort geliefert."
         }
@@ -117,7 +123,7 @@ private final class PCMStream {
 /// route between turns and never plays the mic back through the mixer.
 @MainActor
 final class LiveSound {
-    private let audio = WatchTurnAudio()
+    private let audio = LiveAudioSession()
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
     private var input: Task<Void, Never>?
@@ -159,7 +165,7 @@ final class LiveSound {
         stop()
         failure = onFailure
         let instance = runningID
-        let interrupted: @MainActor @Sendable (WatchTurnAudio.Stop) -> Void = { [weak self] reason in
+        let interrupted: @MainActor @Sendable (LiveAudioSession.Stop) -> Void = { [weak self] reason in
             guard let self, self.runningID == instance else { return }
             self.failure?(reason.message)
         }
@@ -206,7 +212,7 @@ final class LiveSound {
             bufferingPolicy: .bufferingOldest(10))
         source = continuation
         let size = AVAudioFrameCount(max(256, format.sampleRate * 0.04))
-        if #available(watchOS 27, *) {
+        if #available(iOS 27, watchOS 27, *) {
             try mic.installAudioTap(onBus: 0, bufferSize: size, format: nil) { @Sendable readOnly, _ in
                 guard let token = state.generation, readOnly.frameLength > 0 else { return }
                 let part = CaptureBlock(generation: token, buffer: OwnedBuffer(readOnly))
@@ -283,7 +289,7 @@ final class LiveSound {
     /// the device echo cancellation a reference for the spoken reply.
     func synthesize(_ text: String, language: String, first: @escaping @MainActor () -> Void,
                     rendered: @escaping @MainActor () -> Void) {
-        guard let voice = SpeechOutput.voice(for: language) else {
+        guard let voice = SpeechVoices.voice(for: language) else {
             failure?(LiveSoundError.noVoice.localizedDescription)
             return
         }
@@ -371,7 +377,7 @@ final class LiveSound {
                 self.checkEnd()
             }
         }
-        if #available(watchOS 27, *) {
+        if #available(iOS 27, watchOS 27, *) {
             player.scheduleBuffer(buffer, atTime: nil, completionCallbackType: .dataPlayedBack, completionHandler: played)
         } else {
             player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { @Sendable _ in played() }

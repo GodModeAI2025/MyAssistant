@@ -25,7 +25,7 @@ extension AnswerDevice {
         switch self {
         case .watch: WatchWeights.modelTitle
         case .automatic: "iPhone, sonst Watch"
-        case .phone: "Apple Intelligence"
+        case .phone: "Lokales Modell"
         }
     }
 }
@@ -101,7 +101,7 @@ actor WatchModel {
         }
         #endif
         guard let path = WatchWeights.file?.path else {
-            throw RelayFailure("Für freie Fragen fehlt noch das Watch-Modell.")
+            throw RelayFailure("Die lokale Modelldatei fehlt. Bitte prüfe die Installation.")
         }
         if loading == nil {
             loadID = UUID()
@@ -143,7 +143,7 @@ actor WatchModel {
         try Task.checkCancellation()
         guard ProcessInfo.processInfo.thermalState != .critical else {
             release()
-            throw RelayFailure("Die Uhr ist zu warm. Warte kurz oder wähle das iPhone.")
+            throw RelayFailure("Das Gerät ist zu warm. Bitte warte einen Moment.")
         }
         releaseTask?.cancel()
         if activeID != nil { chat?.stopGeneration() }
@@ -163,7 +163,7 @@ actor WatchModel {
                 await report(.generating)
                 let inputTokens = try await session.tokenize(message: text).count
                 guard inputTokens <= 300 else {
-                    throw RelayFailure("Bitte kürze die Frage oder wähle das iPhone für längere Texte.")
+                    throw RelayFailure("Bitte kürze die Frage für das kompakte Modell.")
                 }
                 var messages: [NobodyWho.Message] = []
                 // Reserve room for the system prompt, the chat template and the response.
@@ -194,7 +194,7 @@ actor WatchModel {
             try check(id)
             let loadingFailed = chat == nil
             chat = nil
-            throw RelayFailure(loadingFailed ? "Das Watch-Modell konnte nicht geladen werden. Versuche es erneut oder wähle das iPhone." : "Die Watch konnte nicht antworten. Bitte versuche eine kürzere Frage.")
+            throw RelayFailure(loadingFailed ? "LFM2.5 konnte nicht geladen werden. Versuche es erneut." : "LFM2.5 konnte nicht antworten. Bitte versuche eine kürzere Frage.")
         }
     }
 
@@ -211,7 +211,7 @@ actor WatchModel {
             complete = token == nil
             switch reply.receive(token ?? "", final: complete) {
             case .unusable:
-                throw RelayFailure("Die Antwort war unklar. Frag bitte anders oder wähle das iPhone.")
+                throw RelayFailure("Die Antwort war unklar. Bitte formuliere die Frage anders.")
             case .sentence(let value):
                 return value
             case .partial(let visible):
@@ -225,7 +225,7 @@ actor WatchModel {
         try check(id)
         if case .sentence(let value) = reply.receive("", final: true),
            let last = value.last, ".!?…".contains(last) { return value }
-        throw RelayFailure("Die Antwort wurde zu lang. Frag bitte kürzer oder wähle das iPhone.")
+        throw RelayFailure("Die Antwort wurde zu lang. Frag bitte kürzer.")
     }
     #else
     func release() {}

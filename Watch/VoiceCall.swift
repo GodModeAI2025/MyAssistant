@@ -105,7 +105,7 @@ final class VoiceCall {
         let target = AnswerRouting().resolve(talk.device, phone: link.availability)
         if target == .phone {
             return link.phoneModelReady == true ? nil :
-                "Für freie Fragen braucht das iPhone Apple Intelligence. Befehle funktionieren schon jetzt."
+                "Prüfe das lokale Modell in Lumi auf dem iPhone. Befehle funktionieren schon jetzt."
         }
         guard !link.installer.ready else { return nil }
         if link.phoneModelReady == true {
@@ -113,7 +113,7 @@ final class VoiceCall {
         }
         return WatchWeights.supported
             ? "Befehle sind bereit. Installiere für freie Fragen LFM2.5 unter „KI-Modell“."
-            : "Befehle sind bereit. Freie Fragen brauchen ein iPhone mit Apple Intelligence."
+            : "Befehle sind bereit. Für freie Fragen verbinde das iPhone."
     }
 
     func prepare(language: TravelLanguage?) {

@@ -47,10 +47,11 @@ private struct PhoneHome: View {
                     .frame(height: 202)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.black)
-                Picker("Vorschau", selection: $animal) {
+                Picker("Begleiter", selection: $animal) {
                     ForEach(Companion.allCases) { companion in Text(companion.name).tag(companion) }
                 }
                 .pickerStyle(.segmented)
+                DirectVoiceLink(device: device, relay: relay, animal: animal)
                 NavigationLink {
                     FeelingMenu(animal: animal)
                 } label: {
@@ -61,7 +62,7 @@ private struct PhoneHome: View {
                 WatchStatus(relay: relay)
                 Toggle("Watch-Verbindung", isOn: $relay.enabled)
                 NavigationLink {
-                    LiveSetup(device: device, relay: relay)
+                    LiveSetup(device: device, relay: relay, animal: animal)
                 } label: {
                     Label("Lumi Live", systemImage: "waveform")
                         .badge(relay.live.route == nil ? "" : "Aktiv")
@@ -75,17 +76,17 @@ private struct PhoneHome: View {
                 }
                 .disabled(!relay.enabled)
             } footer: {
-                Text("Übertrage LFM2.5 einmal für freie Textfragen auf der Uhr. Für ausführlichere Antworten wähle auf der Watch unter „KI-Modell“ die Option „Automatisch“. Damit kann dein iPhone lokal antworten.")
+                Text("Die Watch-Verbindung brauchst du nur zum Sprechen mit der Uhr und zum Übertragen von Fragen oder Modellen. Unter „KI-Modell“ auf der Watch wählst du, welches Gerät antwortet.")
             }
             Section("Auf diesem iPhone") {
                 NavigationLink {
-                    LocalConversation(device: device, animal: animal)
+                    LocalConversation(device: device, relay: relay, animal: animal)
                 } label: {
                     Label("Schreiben & übersetzen", systemImage: "bubble.left.and.text.bubble.right")
                         .font(.headline)
                 }
                 Label {
-                    Text(device.chatProblem ?? "Lokaler Chat ist bereit")
+                    Text(device.chatProblem ?? "Lokaler Chat · \(device.modelName)")
                 } icon: {
                     Image(systemName: device.chatProblem == nil ? "checkmark.circle.fill" : "info.circle")
                         .foregroundStyle(device.chatProblem == nil ? Color.lumiTint : Color.secondary)
@@ -195,9 +196,17 @@ private struct WatchStatus: View {
 private struct LiveSetup: View {
     let device: OnDevice
     @Bindable var relay: PhoneRelay
+    let animal: Companion
 
     var body: some View {
         List {
+            Section {
+                DirectVoiceLink(device: device, relay: relay, animal: animal)
+            } header: {
+                Text("Dieses iPhone · Build \(LiveProbe.installedBuild)")
+            } footer: {
+                Text("Beim direkten Gespräch nutzt Lumi das Mikrofon dieses iPhones. Die Watch-Verbindung kann aus bleiben.")
+            }
             Section {
                 Toggle("Watch-Verbindung", isOn: $relay.enabled)
                 Label(device.speechLanguages.contains(.german) ? "Deutsch ist bereit" : "Deutsch noch nicht bereit",
@@ -214,7 +223,7 @@ private struct LiveSetup: View {
                     }
                 }
             } header: {
-                Text("Mit der Uhr sprechen · Build \(LiveProbe.installedBuild)")
+                Text("Mit der Watch sprechen")
             } footer: {
                 Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
             }
@@ -230,7 +239,7 @@ private struct LiveSetup: View {
                 Text("Wie lange das Display hell bleibt, bestimmt watchOS. Wähle auf der Uhr unter „Display & Helligkeit“ eine Aktivitätsdauer von 70 Sekunden und unter „Allgemein“ bei „Zur Uhr zurück“ die Option „Nach 1 Stunde“.")
             }
             Section("Antworten") {
-                Text("Für freie Fragen wählst du auf der Uhr unter „KI-Modell“ die Apple Watch mit installiertem LFM2.5 oder ein unterstütztes iPhone mit Apple Intelligence. Für „Wie geht’s dir?“ oder „Was sind fünfzehn Prozent von achtzig?“ brauchst du kein zusätzliches Modell.")
+                Text("Auf der Uhr wählst du unter „KI-Modell“ die Apple Watch mit installiertem LFM2.5 oder das iPhone. Auf dem iPhone nutzt Lumi Apple Intelligence, sofern verfügbar, sonst LFM2.5. Für „Wie geht’s dir?“ oder „Was sind fünfzehn Prozent von achtzig?“ brauchst du kein zusätzliches Modell.")
                 Text("Du kannst Lumi bei aktivem Echofilter ins Wort fallen. Tippe auf die Figur, um eine Antwort sofort abzubrechen.")
             }
             Section {
@@ -247,7 +256,7 @@ private struct LiveSetup: View {
     }
 }
 
-private struct SpeechSettings: View {
+struct SpeechSettings: View {
     let device: OnDevice
 
     var body: some View {
@@ -263,8 +272,14 @@ private struct SpeechSettings: View {
                     Label(device.speechLanguages.map(\.name).formatted(.list(type: .and)), systemImage: "waveform")
                 }
                 if device.speechLanguages.count < PhoneLanguage.allCases.count {
-                    Button("Verfügbarkeit neu prüfen", systemImage: "arrow.clockwise", action: device.refreshSpeech)
+                    Button("Verfügbarkeit neu prüfen", systemImage: "arrow.clockwise", action: device.refresh)
                 }
+                NavigationLink {
+                    DictationSetup(device: device)
+                } label: {
+                    Label("Diktatsprachen", systemImage: "globe")
+                }
+                .accessibilityIdentifier("dictationLanguages")
             case .denied:
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     Link("Spracherkennung in Einstellungen erlauben", destination: url)
@@ -277,8 +292,56 @@ private struct SpeechSettings: View {
         } header: {
             Text("Lokale Spracherkennung")
         } footer: {
-            Text("Im lokalen Live-Gespräch erkennt das iPhone deine Worte schon während du sprichst. Lumi speichert dabei keine Aufnahme. Im Einzelmodus löscht es die temporäre Datei nach der Erkennung.")
+            Text("Lumi erkennt gesprochene Sätze von beiden Geräten auf diesem iPhone. Ein installiertes Diktat kann einspringen, falls die Live-Erkennung abbricht. Im Einzelmodus wird die temporäre Datei nach der Erkennung gelöscht.")
         }
+    }
+}
+
+struct DictationSetup: View {
+    let device: OnDevice
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(PhoneLanguage.allCases) { language in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(language.name).font(.headline)
+                            if let locale = device.dictationLocales[language.rawValue] {
+                                Text("Diktat installiert · \(locale.identifier.replacingOccurrences(of: "_", with: "-"))")
+                            } else if device.speechLanguages.contains(language) {
+                                Text("Live bereit. Diktat optional.")
+                            } else {
+                                Text("Diktat für die lokale Erkennung laden.")
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.primary)
+                        Spacer()
+                        if device.dictationLocales[language.rawValue] != nil {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.lumiTint)
+                        } else if device.installingSpeech == language {
+                            ProgressView().accessibilityLabel("Wird geladen")
+                        } else {
+                            Button("Laden") {
+                                Task { await device.installDictation(language) }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(device.installingSpeech != nil || device.permission != .authorized)
+                            .accessibilityLabel("\(language.name) für Diktat laden")
+                        }
+                    }
+                }
+            } footer: {
+                Text("Das iPhone kann mit diesen Sprachdaten einen vollständigen Satz lokal erkennen, wenn die laufende Erkennung abbricht. Der Download von Apple braucht Internet. Für die Übersetzung freier Sätze gibt es auf der Startseite eigene Sprachpakete.")
+            }
+            if let message = device.installationMessage { Text(message).font(.subheadline) }
+            Button("Verfügbarkeit neu prüfen", systemImage: "arrow.clockwise", action: device.refresh)
+                .disabled(device.installingSpeech != nil)
+        }
+        .navigationTitle("Diktatsprachen")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { device.refresh() }
     }
 }
 
@@ -393,8 +456,9 @@ private struct LanguagePacks: View {
 
 private struct LocalConversation: View {
     let device: OnDevice
+    let relay: PhoneRelay
     let animal: Companion
-    @State private var assistant = WatchAssistant()
+    @State private var assistant = PhoneAssistant()
     @State private var performance: Performance?
     @State private var performanceStart = Date.now
     @State private var variant = 0
@@ -505,7 +569,7 @@ private struct LocalConversation: View {
                     Button("Gespräch löschen", role: .destructive) {
                         history.removeAll()
                         modelHistory.removeAll()
-                        assistant = WatchAssistant()
+                        assistant = PhoneAssistant()
                         performance = nil
                     }
                     .disabled(job != nil)
@@ -514,6 +578,18 @@ private struct LocalConversation: View {
         }
         .navigationTitle("Auf dem iPhone")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    PhoneVoiceRoom(device: device, relay: relay, animal: animal,
+                                   initialLanguage: translating ? pair.language : nil)
+                } label: {
+                    Label("Auf dem iPhone sprechen", systemImage: "mic.fill")
+                }
+                .disabled(job != nil)
+                .accessibilityIdentifier("voiceFromText")
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: pair) { _, _ in
             needsSource = false
@@ -564,16 +640,9 @@ private struct LocalConversation: View {
                 input = ""
                 return
             }
-            // Card mutations belong exclusively to the Watch. Never claim a change here.
-            var scratch = Cards()
-            if let local = assistant.answer(text, cards: &scratch, animal: animal) {
-                if local.packing {
-                    assistant = WatchAssistant()
-                    error = "Die Packliste liegt auf deiner Uhr. Nutze dafür „Frage an die Watch“."
-                } else {
-                    append(text, local.text, fromModel: false)
-                    show(.activity(Act(rawValue: local.pose.rawValue) ?? .idle))
-                }
+            if let local = assistant.answer(text, animal: animal) {
+                append(text, local.text, fromModel: false)
+                show(.activity(Act(rawValue: local.pose.rawValue) ?? .idle))
                 return
             }
         }

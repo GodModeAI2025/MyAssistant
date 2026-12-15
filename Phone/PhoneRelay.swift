@@ -16,6 +16,17 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
     @ObservationIgnored private var accessRevision = 0
     private(set) var connected = false
     private(set) var busy = false
+    private(set) var phoneSession: UUID?
+
+    func reservePhone(_ id: UUID) -> Bool {
+        guard !busy, live.route == nil, phoneSession == nil else { return false }
+        phoneSession = id
+        return true
+    }
+
+    func releasePhone(_ id: UUID) {
+        if phoneSession == id { phoneSession = nil }
+    }
     private(set) var watchModel = ""
     private(set) var modelMessage: String?
     private(set) var modelProgress: Progress?
@@ -257,6 +268,11 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
             reply.send((try? Wire.pack(failure)) ?? Data())
             return
         }
+        guard phoneSession == nil else {
+            let failure = RelayReply(id: id, problem: "Beende zuerst das Gespräch auf dem iPhone.")
+            reply.send((try? Wire.pack(failure)) ?? Data())
+            return
+        }
         cancel()
         busy = true
         current = id
@@ -310,7 +326,7 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
             guard packet.valid, !packet.addressedToWatch else { channel.send(Data()); return }
             DispatchQueue.main.async {
                 self.live.receive(packet, enabled: self.enabled, allowOpenAI: self.liveAccess,
-                                  device: self.device, reply: channel.send)
+                                  device: self.device, phoneInUse: self.phoneSession != nil, reply: channel.send)
             }
             return
         }
