@@ -1,6 +1,8 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
-**Build 8** wurde mit Xcode 27.2 als Release archiviert. Das Archiv enthält die iPhone-App, die eingebettete Watch-App und das Widget mit einheitlicher Versions- und Buildnummer. Die folgenden Tests liefen auf einem Apple-Silicon-Mac. Verwendet wurden die Simulatoren Apple Watch Series 12 mit 46 mm, Apple Watch SE 3 mit 40 mm sowie iPhone 18 Pro Max und iPhone 18 Pro. Für den gekoppelten Test diente die 46-mm-Watch mit dem Pro Max.
+**Build 8** ist für einen privaten Test über TestFlight freigegeben. Apple zeigt für diesen Build „Im Test“ an. Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
+
+Das mit Xcode 27.2 erstellte Release-Archiv enthält die iPhone-App, die eingebettete Watch-App und das Widget mit einheitlicher Versions- und Buildnummer. Die folgenden Tests liefen auf einem Apple-Silicon-Mac. Verwendet wurden die Simulatoren Apple Watch Series 12 mit 46 mm, Apple Watch SE 3 mit 40 mm sowie iPhone 18 Pro Max und iPhone 18 Pro. Für den gekoppelten Test diente die 46-mm-Watch mit dem Pro Max.
 
 ## Ergebnisse auf dem Mac
 
@@ -12,6 +14,7 @@ Vier Bildschirmaufnahmen aus Build 8 auf der simulierten 46-mm-Watch. Die obere 
 | --- | --- |
 | Swift Testing | 44 Tests in neun Testsammlungen bestanden. `AudioTests` war ausgeschlossen. Geprüft wurden unter anderem Rechnen mit Folgefragen, Packliste, Verneinungen, Reisesätze, Begleiter, Modelltext, Übertragungsformate, Geräteauswahl, Sensorfolgen und Bilddateien. |
 | Saubere Projektkopie | Das Vorbereitungsskript prüfte die Versionen von NobodyWho, ggml und den Modellgewichten. Der lokale Modelltest und die Tests von Swift und Node liefen auch aus den vorgemerkten Git-Dateien. |
+| Texteingabe auf 40 und 46 mm | Bei ausgeschaltetem Ton lag „Text eingeben“ in der Mitte. Auf der SE öffnete sich „Kritzeln“. „Ganz lesen“ zeigte auf beiden Uhren die vollständige Rechenfrage. Das Ergebnis war jeweils 12. Auf „Wer bist du?“ nannte Lumi das ausgewählte Tier. |
 | Modellinstallation | Die Simulationsuhr lud die 219.312.832 Byte bei ausgeschalteter iPhone-Verbindung direkt über WLAN. Die Prüfsumme der gespeicherten Datei entsprach dem [Nachweis](../Resources/WatchModel/NOTICE.txt). Der Status wechselte auf „LFM2.5 bereit“. Auch das iPhone zeigte den neuen Status nach dem Verbinden an. |
 | Übertragung vom iPhone | Teilübertragungen und Dateien mit falscher Prüfsumme werden im Test zurückgewiesen. Ein gültiges Modell bleibt bei einem fehlerhaften Ersatz erhalten. Den eigentlichen Transport per [WCSession.transferFile](https://developer.apple.com/documentation/watchconnectivity/wcsession/transferfile%28_%3Ametadata%3A%29) unterstützt der Simulator nicht. Dieser Schritt braucht das reale Gerätepaar. |
 | NobodyWho auf dem Mac | Der produktive Watch-Modellcode lieferte „Paris“ und auf die Anschlussfrage „Rom“. Überlange Eingaben wurden abgelehnt. Abbruch nach dem ersten Textfragment sowie die nächste Anfrage nach Freigabe und Neuladen gelangen. |
@@ -20,6 +23,7 @@ Vier Bildschirmaufnahmen aus Build 8 auf der simulierten 46-mm-Watch. Die obere 
 | iPhone → Watch | Der am iPhone getippte Entwurf erschien auf der wachen Watch. Erst nach Bestätigung kam die Antwort mit Quelle „Watch · LFM2.5“. Bei deaktivierter Verbindung war der Versand am iPhone gesperrt. |
 | Komplikationen | WidgetKit meldete erfolgreiche Platzhalter für Gespräch, Übersetzung und Karten. Die Zielansichten öffneten sich aus der App. Der Simulator verweigerte den direkten URL-Aufruf mit Fehler 115. Der Start vom Zifferblatt ist offen. |
 | Optionale Serverkomponente | Sechs Node-Tests bestanden. Der Anbieter wurde simuliert. Kein Netzaufruf im Test. |
+| [Landingpage](https://godmodeai2025.github.io/MyAssistant/) | Beim Abruf über HTTPS stimmten alle 162 öffentlichen Dateien per SHA-256 mit dem Projekt überein. Im Browser funktionierten der Wechsel vom Vogel zum Eichhörnchen, die Reiseübersetzung und die Rechnung mit Folgefrage. Die Vorschau spielt vorbereitete Dialoge ab. |
 | Release-Archiv | Signatur, Zuordnung der Apps, Lizenzen und Datenschutzmanifeste geprüft. iPhone mit arm64, Watch und Komplikationen mit arm64 und arm64_32. Alle 635 Einzelbilder stimmen per SHA-256 mit den Originaldateien überein. Das Modell liegt nur in der iPhone-App. Die Watch-App belegt vor der Geräteoptimierung 57.910.210 Byte. |
 
 ## Speicher und Reaktionszeit
@@ -31,10 +35,15 @@ Die Messungen unten stammen aus dem **46-mm-Simulator**. Gemessen wurde `ri_phys
 | Build 5, Frankreichfrage, laufender Prozess | 48,27 MiB | 264,13 MiB | 47,10 MiB |
 | Build 7, erste Frankreichfrage, neuer Prozess | 35,46 MiB | 62,41 MiB | 39,36 MiB |
 | Build 7, drei weitere Fragen im Gespräch | 39,77 MiB | 50,72 MiB | 40,03 MiB |
+| Build 8, Release, Frankreichfrage | 32,94 MiB | 59,21 MiB | 37,22 MiB |
 
-Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/NobodyWho/README.md). In Build 7 erschien bei einer wiederholten Frage nach der französischen Hauptstadt der erste Text nach **229 ms** und die vollständige Antwort „Paris“ nach **238 ms**. Die Prozesse hatten vor der Messung unterschiedlich lange gearbeitet. Die Zahlen sind Einzelbeobachtungen. Sie eignen sich weder als Prognose für die echte Uhr noch als Maß für gesprochene Gespräche.
+Im **Release von Build 8** lieferte das lokale Modell auf die Frage „Was ist die Hauptstadt von Frankreich?“ den ersten Text nach **174 ms**. Nach **192 ms** war die Antwort „Paris“ vollständig. Das Schema `LumiRelease` lief mit ausgeschaltetem Ton auf dem 46-mm-Simulator. Die Messung beginnt beim Absenden der Textfrage.
 
-<img src="Simulator/zeit.png" width="180" alt="Messung in Build 7. Der erste Text erschien nach 229 Millisekunden.">
+<img src="Simulator/release-paris.png" width="175" alt="Lokale Antwort Paris im Release von Build 8"> <img src="Simulator/release-zeit.png" width="175" alt="Erster Text nach 174 ms, vollständige Antwort nach 192 ms"> <img src="Simulator/se-vogel.png" width="136" alt="Lumi stellt sich auf der simulierten 40-mm-Uhr als Vogel vor">
+
+Von links nach rechts sind die Antwort und die Zeitmessung auf 46 mm sowie die Vorstellung des Vogels auf der 40-mm-SE im Debug-Build zu sehen.
+
+Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/NobodyWho/README.md). In Build 7 erschien bei einer wiederholten Frage nach der französischen Hauptstadt der erste Text nach [229 ms](Simulator/zeit.png) und die vollständige Antwort nach 238 ms. Die Prozesse hatten vor der Messung unterschiedlich lange gearbeitet. Die Zahlen sind Einzelbeobachtungen. Sie eignen sich weder als Prognose für die echte Uhr noch als Maß für gesprochene Gespräche.
 
 ## Grenzen
 

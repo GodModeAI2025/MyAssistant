@@ -113,11 +113,15 @@ open Lumi.xcodeproj
 swift test --skip AudioTests
 bash Tools/check-model.sh
 node --test Service/relay.test.mjs
+python3 Tools/check-site.py
+node --check docs/lumi.js
 ```
 
 Ein vorhandenes Release-Archiv lässt sich mit `python3 Tools/check-archive.py /Pfad/Lumi.xcarchive` prüfen. Der Test kontrolliert Signatur, Architektur, Zuordnung der Apps, Größe, Lizenzdateien, Datenschutzmanifeste sowie die Prüfsummen aller 635 Bilder und des iPhone-Modellpakets.
 
 Der Modelltest nutzt den produktiven Swift-Code und dieselbe Modelldatei mit der macOS-Bibliothek von NobodyWho. Er braucht einen Apple-Silicon-Mac. Die sechs Tests des optionalen Textdienstes benötigen Node.js ab 22 und arbeiten mit simulierten Antworten. Die Xcode-Ziele benötigen kein Node.js.
+
+Die beiden letzten Befehle prüfen die statische Vorschau und ihre JavaScript-Syntax ohne Netzwerkzugriff. Der Seitentest kontrolliert die Auswahl beider Figuren, die drei Beispieldialoge, 157 WebP-Dateien und lokale Verweise in der Dokumentation.
 
 ## Projektstruktur und Lizenzen
 
