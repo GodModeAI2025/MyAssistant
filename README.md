@@ -8,7 +8,7 @@
 
 ## Privat mit TestFlight starten
 
-1. Öffne deine persönliche Einladung in [TestFlight](https://testflight.apple.com/) auf dem gekoppelten iPhone. Installiere Lumi und prüfe in der Watch-App auf dem iPhone, ob Lumi auch auf der Uhr installiert ist. Es gibt keinen öffentlichen Beta-Link.
+1. Öffne deine persönliche Einladung auf dem gekoppelten iPhone und installiere Lumi in [TestFlight](https://testflight.apple.com/). Öffne dort die App-Details. Unter **Informationen** kannst du die Watch-App auf einer kompatiblen Uhr installieren oder aktualisieren. Kontrolliere, dass auf beiden Geräten derselbe Build läuft. Es gibt keinen öffentlichen Beta-Link.
 2. Du brauchst mindestens iOS 26 und watchOS 26. Der Build enthält **arm64 und arm64_32**. Das lokale Sprachmodell läuft nur auf arm64, beispielsweise auf der Series 9 oder Ultra 2. Auf arm64_32 bleiben die lokalen Befehle und Reisesätze verfügbar. Für freie Fragen kannst du ein unterstütztes iPhone mit aktivierter Apple Intelligence wählen. Siehe [Apples Erläuterung zur Architektur](https://developer.apple.com/videos/play/wwdc2025/334/?time=955).
 3. Für einen lautlosen Einstieg öffne zuerst oben links **Lumi** und schalte **Ton** aus. Unter **KI-Modell** ist die Apple Watch voreingestellt. Für die ersten Textversuche benötigst du weder Mikrofonfreigabe noch ein Dienstkonto.
 

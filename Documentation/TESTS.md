@@ -1,6 +1,6 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
-**Build 9** ergänzt [Lumi Live](LIVE.md). Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
+**Build 9** ergänzt [Lumi Live](LIVE.md). Apple hat das Paket verarbeitet. In der privaten TestFlight-Gruppe steht 0.3.0 (9) auf **Im Test**. Build 8 bleibt als vorherige Version verfügbar. Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
 
 ## Build 9 auf dem Mac
 
@@ -93,7 +93,7 @@ Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/
 
 ## Stiller Gerätecheck
 
-1. In TestFlight auf dem iPhone Lumi installieren. In der Watch-App prüfen, dass Lumi auch auf der Uhr installiert ist. Auf der Uhr **Lumi → Ton** ausschalten. Nur Tastatur und Galerie benutzen.
+1. In [TestFlight](https://testflight.apple.com/) auf dem gekoppelten iPhone Lumi installieren. In den App-Details unter **Informationen** prüfen, ob du die Watch-App noch installieren oder aktualisieren musst. Auf der Uhr **Lumi → Ton** ausschalten. Für den stillen Check Tastatur, Galerie und Verbindungsprüfung benutzen.
 2. **Gespräch → Text eingeben → Rechnen → Ganz lesen**. Nach dem Zurückgehen **Fragen** tippen. Erwartet werden 12 und die Quelle **Watch**. „Und mal 3?“ sollte 36 ergeben.
 3. Auf der Uhr **Lumi → KI-Modell → Apple Watch** wählen. Lumi auf beiden Geräten öffnen. Auf dem iPhone die **Watch-Verbindung** einschalten und **Auf Watch installieren** wählen. Geräte beieinander lassen. Die Uhr sollte erst nach Prüfung der Daten **LFM2.5 bereit** anzeigen. Bei einem Fehler bitte zuerst die Meldung und das Uhrenmodell notieren. Der unabhängige Weg ist **Lumi → KI-Modell → Über WLAN laden → 219 MB laden**.
 4. Bei einer unterstützten arm64-Watch die iPhone-Verbindung ausschalten und **Drei Farben** ausprobieren. Erwartete Quelle ist **Watch · LFM2.5**. Unter **… → Antwortzeit** einmal nach einem Kaltstart und einmal im selben Gespräch messen.
