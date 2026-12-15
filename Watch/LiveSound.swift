@@ -56,14 +56,13 @@ private struct OwnedBuffer: @unchecked Sendable {
 }
 
 private enum LiveSoundError: LocalizedError {
-    case preparation, conversion, lag, interrupted, noVoice, empty
+    case preparation, conversion, lag, noVoice, empty
 
     var errorDescription: String? {
         switch self {
         case .preparation: "Live kann das Mikrofon nicht öffnen. Prüfe die Audioverbindung."
         case .conversion: "Dieses Tonformat ist für Live gerade nicht verfügbar."
         case .lag: "Die Uhr kommt nicht hinterher. Bitte starte erneut."
-        case .interrupted: "Die Audioverbindung wurde unterbrochen."
         case .noVoice: "Keine passende Stimme. Wähle eine andere Stimme in Lumi."
         case .empty: "Die Systemstimme hat keine Antwort geliefert."
         }
@@ -142,6 +141,7 @@ final class LiveSound {
     private(set) var hasEchoControl = false
     private(set) var outputPlaying = false
     private var engineChange: NSObjectProtocol?
+    private var changeCheck: Task<Void, Never>?
 
     private static let rate = 24_000
     private static let binSize = 960
@@ -152,33 +152,42 @@ final class LiveSound {
     }
 
     func start(
-        rate: Int, onFrame: @escaping @MainActor (Data, Double) -> Void,
+        rate: Int, voiceProcessing: Bool, onFrame: @escaping @MainActor (Data, Double) -> Void,
+        configurationChanged: @escaping @MainActor () -> Void,
         onFailure: @escaping @MainActor (String) -> Void
-    ) throws {
+    ) async throws {
         stop()
         failure = onFailure
         let instance = runningID
-        let interrupted: @MainActor @Sendable () -> Void = { [weak self] in
+        let interrupted: @MainActor @Sendable (WatchTurnAudio.Stop) -> Void = { [weak self] reason in
             guard let self, self.runningID == instance else { return }
-            self.failure?(LiveSoundError.interrupted.localizedDescription)
+            self.failure?(reason.message)
         }
-        do {
-            try audio.begin(.playAndRecord, mode: .voiceChat, interrupted: interrupted)
-            let graph = AVAudioEngine()
-            try graph.inputNode.setVoiceProcessingEnabled(true)
-            try run(graph, rate: rate, instance: instance, onFrame: onFrame)
-        } catch {
-            // Certain audio routes have no voice processing unit. Keep hands-free
-            // turn-taking, but close the input gate while the loudspeaker plays.
-            clearGraph()
-            audio.end()
-            try audio.begin(.playAndRecord, interrupted: interrupted)
-            try run(AVAudioEngine(), rate: rate, instance: instance, onFrame: onFrame)
+        if voiceProcessing {
+            do {
+                try await audio.begin(.playAndRecord, mode: .voiceChat, interrupted: interrupted)
+                guard instance == runningID, !Task.isCancelled else { throw CancellationError() }
+                let graph = AVAudioEngine()
+                try graph.inputNode.setVoiceProcessingEnabled(true)
+                try run(graph, rate: rate, instance: instance, onFrame: onFrame, changed: configurationChanged)
+                return
+            } catch {
+                guard instance == runningID, !Task.isCancelled, !(error is CancellationError) else {
+                    throw CancellationError()
+                }
+                clearGraph()
+                audio.end()
+            }
         }
+        // Some routes have no voice processing unit. Gate input during playback.
+        try await audio.begin(.playAndRecord, interrupted: interrupted)
+        guard instance == runningID, !Task.isCancelled else { throw CancellationError() }
+        try run(AVAudioEngine(), rate: rate, instance: instance, onFrame: onFrame, changed: configurationChanged)
     }
 
     private func run(_ graph: AVAudioEngine, rate: Int, instance: UUID,
-                     onFrame: @escaping @MainActor (Data, Double) -> Void) throws {
+                     onFrame: @escaping @MainActor (Data, Double) -> Void,
+                     changed: @escaping @MainActor () -> Void) throws {
         engine = graph
         let mic = graph.inputNode
         let format = mic.outputFormat(forBus: 0)
@@ -219,10 +228,17 @@ final class LiveSound {
         hasEchoControl = mic.isVoiceProcessingEnabled
         engineChange = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: graph, queue: nil
-        ) { [weak self] _ in
+        ) { @Sendable [weak self] _ in
             Task { @MainActor in
                 guard let self, self.runningID == instance else { return }
-                self.failure?(LiveSoundError.interrupted.localizedDescription)
+                // A configuration notification can arrive after the initial
+                // route has already settled. Check the actual running graph.
+                self.changeCheck?.cancel()
+                self.changeCheck = Task { [weak self] in
+                    do { try await Task.sleep(for: .milliseconds(130)) } catch { return }
+                    guard let self, self.runningID == instance, self.engine?.isRunning == false else { return }
+                    changed()
+                }
             }
         }
         input = Task { [weak self] in
@@ -413,6 +429,8 @@ final class LiveSound {
     private func clearGraph() {
         if let engineChange { NotificationCenter.default.removeObserver(engineChange) }
         engineChange = nil
+        changeCheck?.cancel()
+        changeCheck = nil
         input?.cancel()
         input = nil
         capture?.setMuted(true)

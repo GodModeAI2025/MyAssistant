@@ -7,6 +7,8 @@ import Foundation
 final class LiveUtterance {
     let turn: UUID
     private let other: String?
+    private let primary: String
+    private var retried = false
     private let send: @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void
     private var recognition: LiveRecognition?
     private var replay = Data()
@@ -17,34 +19,33 @@ final class LiveUtterance {
          send: @escaping @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void) throws {
         self.turn = turn
         self.other = interpreting ? language : nil
+        self.primary = interpreting ? "de-DE" : language
         self.send = send
-        recognition = try LiveRecognition(language: interpreting ? "de-DE" : language,
+        recognition = try LiveRecognition(language: primary,
                                           streaming: !interpreting) { [weak self] event, text, candidate in
             guard let self, !self.stopped else { return }
-            if self.other == nil || event == .problem {
-                self.send(event, text, nil)
-                return
-            }
-            guard event == .recognized || event == .empty else { return }
+            if event == .partial { self.send(event, text, nil); return }
             self.recognition = nil
-            // Even when the first locale hears nothing, the other may have
-            // a complete sentence. Only the watch is allowed to end the turn.
-            if self.committed { self.recognizeOther(german: candidate) }
+            // Do not finalize a command or discard a turn while the user is
+            // still talking. Keep a single bounded retry for early failures.
+            guard self.committed else { return }
+            if event == .problem && !self.retried {
+                self.retryCompleteSentence()
+            } else {
+                self.finishPrimary(event, text, candidate)
+            }
         }
     }
 
     func append(_ bytes: Data) throws {
         guard !committed, !stopped else { throw RelayFailure("Dieser Satz ist bereits beendet.") }
-        if other != nil {
-            guard replay.count + bytes.count <= 32_000 * 26 else {
-                throw RelayFailure("Bitte sprich in kürzeren Sätzen.")
-            }
-            replay.append(bytes)
+        guard replay.count + bytes.count <= 32_000 * 26 else {
+            throw RelayFailure("Bitte sprich in kürzeren Sätzen.")
         }
+        replay.append(bytes)
         do {
             try recognition?.append(bytes)
         } catch is LiveRecognition.EarlyFinal {
-            guard other != nil else { throw LiveRecognition.EarlyFinal() }
             // Discard the truncated result, retain the bounded input. The first
             // pass will be repeated on the complete utterance after commit.
             recognition?.cancel()
@@ -57,18 +58,30 @@ final class LiveUtterance {
         committed = true
         if let recognition {
             recognition.commit()
-        } else if other != nil {
-            do {
-                let retry = try LiveRecognition(language: "de-DE", streaming: false) { [weak self] event, text, candidate in
-                    guard let self, !self.stopped else { return }
-                    if event == .problem { self.send(.problem, text, nil); return }
-                    guard event == .recognized || event == .empty else { return }
-                    self.recognizeOther(german: candidate)
-                }
-                try runReplay(through: retry)
-            } catch {
-                send(.problem, error.localizedDescription, nil)
+        } else {
+            retryCompleteSentence()
+        }
+    }
+
+    private func retryCompleteSentence() {
+        guard committed, !retried, !stopped else { return }
+        retried = true
+        do {
+            let retry = try LiveRecognition(language: primary, streaming: false) { [weak self] event, text, candidate in
+                guard let self, !self.stopped else { return }
+                self.finishPrimary(event, text, candidate)
             }
+            try runReplay(through: retry)
+        } catch { send(.problem, error.localizedDescription, nil) }
+    }
+
+    private func finishPrimary(_ event: LivePacket.Event, _ text: String, _ candidate: RecognitionCandidate?) {
+        guard !stopped, committed, event != .partial else { return }
+        if event == .problem || other == nil {
+            replay = Data()
+            send(event, text, nil)
+        } else if event == .recognized || event == .empty {
+            recognizeOther(german: candidate)
         }
     }
 

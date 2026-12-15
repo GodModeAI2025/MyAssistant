@@ -128,3 +128,30 @@ enum Wire {
 struct RelayCancel: Codable, Sendable {
     let id: UUID
 }
+
+#if os(iOS) || os(macOS)
+/// Keep the file alive for every asynchronous reader of a single submission.
+/// The scope owns cleanup, including failed writes, errors and cancellation.
+enum TemporaryInput {
+    @MainActor
+    static func withFile<Value>(_ bytes: Data, extension fileExtension: String,
+                                read: @MainActor (URL) async throws -> Value) async throws -> Value {
+        try Task.checkCancellation()
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString).appendingPathExtension(fileExtension)
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            #if os(iOS)
+            try bytes.write(to: url, options: [.atomic, .completeFileProtection])
+            #else
+            try bytes.write(to: url, options: .atomic)
+            #endif
+        } catch {
+            throw RelayFailure("Das iPhone konnte die Eingabe nicht bereitstellen.")
+        }
+        let value = try await read(url)
+        try Task.checkCancellation()
+        return value
+    }
+}
+#endif

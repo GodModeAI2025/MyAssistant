@@ -32,6 +32,7 @@ final class Conversation {
     @ObservationIgnored weak var studio: Studio?
     let relay = WatchRelay()
     @ObservationIgnored private let microphone = VoiceCapture()
+    var awaitingPermission: Bool { microphone.awaitingPermission }
     @ObservationIgnored private let speech = SpeechOutput()
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var watchModel = WatchModel()
@@ -225,7 +226,10 @@ final class Conversation {
         let id = turn
         clearDisplay()
         phase = .starting
-        microphone.start { [weak self] value in
+        microphone.start(canRecord: { [weak self] in
+            guard let self, self.turn == id, let studio = self.studio else { return false }
+            return studio.foreground && studio.sheet == .live
+        }) { [weak self] value in
             guard let self, self.turn == id, self.studio?.foreground == true else { return }
             if self.phase != .listening {
                 self.phase = .listening

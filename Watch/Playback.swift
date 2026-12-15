@@ -5,14 +5,13 @@ import Observation
 /// Short, bundled clips. The watch chooses the current output route.
 @MainActor @Observable
 final class Playback: NSObject, AVAudioPlayerDelegate {
-    private let session = AVAudioSession.sharedInstance()
+    private let audio = WatchTurnAudio()
     private let levels: [String: [Double]]
     private var envelope: [Double] = []
     private var player: AVAudioPlayer?
-    private var activating = false
+    private var activation: Task<Void, Never>?
     private var active = false
     private var completion: (@MainActor (Bool) -> Void)?
-    private var observers: [NSObjectProtocol] = []
     private var generation = 0
     private var cutoff: Task<Void, Never>?
     private var clipLength: Double?
@@ -56,23 +55,21 @@ final class Playback: NSObject, AVAudioPlayerDelegate {
             clipLength = length
             sound.currentTime = offset
             envelope = levels[clip] ?? []
-            observeSession(for: generation)
             if active {
                 startPlayback()
-            } else if !activating {
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-                activating = true
-                // Activation belongs to the audio session. A fast replacement uses the
-                // same in-flight activation but only the latest clip may actually play.
-                session.activate(options: []) { @Sendable [weak self] success, _ in
-                    Task { @MainActor in
-                        guard let self else {
-                            if success { try? AVAudioSession.sharedInstance().setActive(false) }
-                            return
+            } else if activation == nil {
+                activation = Task { [weak self] in
+                    guard let self, !Task.isCancelled else { return }
+                    do {
+                        try await self.audio.begin(.playback, options: [.mixWithOthers]) { [weak self] _ in
+                            self?.finish(false)
                         }
-                        self.activating = false
-                        self.active = success
+                        guard !Task.isCancelled else { return }
+                        self.activation = nil
+                        self.active = true
                         self.startPlayback()
+                    } catch {
+                        if !Task.isCancelled { self.finish(false) }
                     }
                 }
             }
@@ -95,10 +92,10 @@ final class Playback: NSObject, AVAudioPlayerDelegate {
 
     func stop() {
         discardClip()
-        if active {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            active = false
-        }
+        activation?.cancel()
+        activation = nil
+        audio.end()
+        active = false
     }
 
     private func discardClip() {
@@ -106,8 +103,6 @@ final class Playback: NSObject, AVAudioPlayerDelegate {
         cutoff?.cancel()
         cutoff = nil
         clipLength = nil
-        for observer in observers { NotificationCenter.default.removeObserver(observer) }
-        observers.removeAll()
         completion = nil
         player?.delegate = nil
         player?.stop()
@@ -127,29 +122,5 @@ final class Playback: NSObject, AVAudioPlayerDelegate {
 
     func audioPlayerDecodeErrorDidOccur(_ sound: AVAudioPlayer, error: Error?) {
         if sound === player { finish(false) }
-    }
-
-    private func observeSession(for id: Int) {
-        let names = [
-            AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
-            AVAudioSession.mediaServicesWereLostNotification, AVAudioSession.mediaServicesWereResetNotification
-        ]
-        for name in names {
-            let observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) {
-                [weak self] note in
-                if name == AVAudioSession.interruptionNotification {
-                    let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                    guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
-                } else if name == AVAudioSession.routeChangeNotification {
-                    let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-                    guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-                }
-                Task { @MainActor [weak self] in
-                    guard let self, self.generation == id else { return }
-                    self.finish(false)
-                }
-            }
-            observers.append(observer)
-        }
     }
 }

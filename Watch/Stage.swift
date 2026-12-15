@@ -32,7 +32,6 @@ struct Stage: View {
                             else { studio.resume() }
                         } label: {
                             Avatar(studio: studio)
-                                .transaction { $0.animation = nil }
                                 .frame(height: available - reserved)
                                 .frame(maxWidth: .infinity)
                                 .contentShape(Rectangle())
@@ -50,7 +49,7 @@ struct Stage: View {
                             .frame(height: bottom, alignment: .top)
                     }
                     .padding(.top, top)
-                    .animation(reduced ? nil : .easeInOut(duration: 0.27), value: caption.isEmpty)
+                    .animation(reduced ? nil : .smooth(duration: 0.25), value: reserved)
                 }
                 if studio.session.status != .failed {
                     StatusControl(studio: studio, compact: compact)

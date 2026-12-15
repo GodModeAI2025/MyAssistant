@@ -9,7 +9,7 @@ struct VoiceRoom: View {
             if call.active {
                 if studio.foreground {
                     LiveStage(call: call, animal: studio.animal, hangUp: {
-                        call.end("Gespräch beendet. Mikrofon aus.")
+                        call.finish("Gespräch beendet. Mikrofon aus.")
                     })
                 }
             } else {
@@ -18,14 +18,14 @@ struct VoiceRoom: View {
         }
         .navigationTitle(call.label)
         .onAppear { studio.conversation.relay.update() }
-        .onChange(of: studio.conversation.relay.availability.maySend) {
-            if call.active && !studio.conversation.relay.availability.maySend {
-                call.end("Die Watch-Verbindung ist aus.")
+        .onChange(of: studio.conversation.relay.allowed) {
+            if call.active && studio.conversation.relay.allowed == false {
+                call.finish("Die Watch-Verbindung ist aus.")
             }
         }
         .onChange(of: studio.conversation.relay.openAIEnabled) {
             if call.active && call.route == .openAI && !studio.conversation.relay.openAIEnabled {
-                call.end("OpenAI Live wurde auf dem iPhone ausgeschaltet.")
+                call.finish("OpenAI Live wurde auf dem iPhone ausgeschaltet.")
             }
         }
     }
@@ -41,7 +41,26 @@ private struct LiveStart: View {
     var body: some View {
         List {
             if let message = call.issue {
-                Text(message).font(.footnote).foregroundStyle(Color.coral)
+                VStack(alignment: .leading, spacing: 5) {
+                    if let step = call.lastStep {
+                        Text("Zuletzt · " + step).font(.caption2.weight(.semibold))
+                            .foregroundStyle(Color.lagoon)
+                    }
+                    Text(message).font(.footnote)
+                        .foregroundStyle(call.lastStep == nil ? Color.secondary : Color.coral)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("liveOutcome")
+                if call.lastStep != nil, call.route == .local {
+                    Button("Satzweise sprechen") {
+                        studio.chat(language: call.language, sentenceMode: true)
+                    }
+                    .font(.footnote.bold())
+                    .accessibilityIdentifier("fallbackDialogue")
+                    Text("Nimmt einzelne Sätze auf. Das Mikrofon bleibt während der Antwort aus.")
+                        .font(.footnote)
+                }
             }
             if let previous = call.lastOutput {
                 let timing = previous.timing
@@ -92,6 +111,19 @@ private struct LiveStart: View {
                         .foregroundStyle(Color.coral).font(.footnote)
                 } else if let hint = call.modelHint {
                     Text(hint).font(.footnote)
+                    if studio.conversation.device == .watch, link.phoneModelReady == true {
+                        Button("iPhone für freie Fragen") {
+                            studio.conversation.chooseDevice(.phone)
+                        }
+                        .font(.footnote)
+                        .accessibilityIdentifier("useReadyPhone")
+                    } else if studio.conversation.device != .watch, link.installer.ready {
+                        Button("Watch für freie Fragen") {
+                            studio.conversation.chooseDevice(.watch)
+                        }
+                        .font(.footnote)
+                        .accessibilityIdentifier("useReadyWatch")
+                    }
                 }
             } header: {
                 if call.language != nil {
@@ -99,7 +131,7 @@ private struct LiveStart: View {
                 }
             } footer: {
                 if localIssue == nil {
-                    Text("Ab Start bleibt das Mikrofon an. Dein iPhone erkennt Sprache lokal. Zum Beenden drücke die rote Taste oder verlasse Lumi.")
+                    Text("Sprich, sobald „Höre zu“ oder das Sprachpaar erscheint. Das iPhone erkennt die Sprache, auch beim KI-Modell „Watch“. Die rote Taste beendet Live.")
                 }
             }
             if let language = call.language {
@@ -123,9 +155,18 @@ private struct LiveStart: View {
                 .disabled(link.probing)
                 .accessibilityIdentifier("probeLiveLink")
                 if let result = link.probeMessage {
-                    Text(result).font(.footnote).foregroundStyle(Color.lagoon)
-                        .accessibilityIdentifier("probeLiveResult")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(result).foregroundStyle(link.probeConfirmed ? Color.lagoon : Color.coral)
+                        if link.probeConfirmed, let localIssue {
+                            Text(localIssue).foregroundStyle(Color.coral)
+                        }
+                    }
+                    .font(.footnote)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("probeLiveResult")
                 }
+            } header: {
+                Text("Watch · Build \(LiveProbe.installedBuild)")
             } footer: {
                 Text("Nur die Verbindung zum iPhone. Ohne Mikrofon oder Cloud.")
             }
@@ -284,8 +325,9 @@ private struct LiveStage: View {
                         .id(call.phase)
                     } else {
                         HStack(spacing: 5) {
-                            if call.connecting { ProgressView().controlSize(.mini) }
-                            Text(call.connecting ? "Einen Moment" : call.muted ? "Mikrofon aus" : "Sprich einfach")
+                            if call.connecting || call.awaitingInput { ProgressView().controlSize(.mini) }
+                            Text(call.awaitingInput ? "Mikrofon startet" :
+                                    call.connecting ? "Einen Moment" : call.muted ? "Mikrofon aus" : "Sprich einfach")
                                 .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .foregroundStyle(Color.lagoon)
@@ -322,15 +364,17 @@ private struct LiveAnimal: View {
     let call: VoiceCall
     let animal: Companion
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         if let scene = call.scene {
             PerformanceView(animal: animal, performance: scene, start: call.motionStart, variant: call.variant)
         } else {
-            let rate = call.phase == .speaking ? 25.0 : call.pose.hasFrames ? 18.0 : 12.0
-            TimelineView(.animation(minimumInterval: 1 / rate, paused: reduced)) { tick in
+            let paused = reduced || phase != .active || dimmed
+            TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: paused)) { tick in
                 let elapsed = max(0, tick.date.timeIntervalSince(call.motionStart))
-                let clock = reduced ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1440)
+                let clock = reduced ? 0 : CompanionTiming.clock(tick.date)
                 let work = call.pose.hasFrames && !reduced
                     ? WorkingGesture(call.pose, animal: animal, variant: call.variant, elapsed: elapsed) : nil
                 AnimalFrame(animal: animal, pose: work?.pose ?? call.pose,
@@ -347,7 +391,8 @@ private struct LiveMeter: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            TimelineView(.animation(minimumInterval: 1 / 20, paused: reduced || call.muted || call.choices != nil)) { tick in
+            TimelineView(.animation(minimumInterval: CompanionTiming.resting,
+                                    paused: reduced || call.muted || call.choices != nil)) { tick in
                 let signal = call.phase == .speaking ? call.mouth : call.level
                 let t = tick.date.timeIntervalSinceReferenceDate
                 HStack(spacing: 2) {

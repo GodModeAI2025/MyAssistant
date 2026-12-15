@@ -6,41 +6,201 @@ extension Color {
     static let lagoon = Color(red: 0.54, green: 0.93, blue: 0.9)
 }
 
-/// A bounded set of decoded layers. Never decode a complete sequence into RAM.
-@MainActor
-private final class FrameStore {
-    static let shared = FrameStore()
-    private let cache = NSCache<NSString, CGImage>()
-    init() {
-        cache.totalCostLimit = 8 * 1024 * 1024
-        cache.countLimit = 16
-    }
-    func image(_ name: String, animal: Companion, shake: Bool) -> CGImage? {
-        let directory = (shake ? "Shake/" : "Characters/") + animal.rawValue
-        let key = (directory + "/" + name) as NSString
-        if let frame = cache.object(forKey: key) { return frame }
-        guard let url = Bundle.main.url(forResource: name, withExtension: shake ? "jpg" : "png", subdirectory: directory),
-              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let frame = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-        else { return nil }
-        cache.setObject(frame, forKey: key, cost: frame.bytesPerRow * frame.height)
+/// Keep the moving parts of only one companion warm. A layer swap never calls
+/// ImageIO in SwiftUI's drawing path, even on first launch or after a purge.
+private actor Layers {
+    static let shared = Layers()
+    private var animal: Companion?
+    private var images = [String: CGImage]()
+
+    func image(_ name: String, for companion: Companion) -> CGImage? {
+        if companion != animal {
+            animal = companion
+            images.removeAll(keepingCapacity: true)
+        }
+        if let frame = images[name] { return frame }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png",
+                                        subdirectory: "Characters/" + companion.rawValue),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let frame = MotionClip.decode(source) else { return nil }
+        images[name] = frame
         return frame
+    }
+
+    func warm(_ companion: Companion) async {
+        let expressions = ["body", "mouth0", "kind", "drowsy", "blink", "left", "right"]
+        let names = expressions + (companion == .squirrel ? ["tail"] : []) + (1...7).map { "mouth\($0)" }
+        for name in names {
+            if Task.isCancelled { return }
+            _ = image(name, for: companion)
+            await Task.yield()
+        }
+    }
+}
+
+private struct Artwork: View {
+    let image: CGImage
+
+    var body: some View {
+        Image(decorative: image, scale: 2)
+            .resizable()
+            .interpolation(.medium)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Shake drawings include the moving wire. In a short or wide stage, carry
+/// the same wire to both edges without widening the animal or losing its feet.
+private struct ShakeArtwork: View {
+    let image: CGImage
+
+    var body: some View {
+        GeometryReader { geo in
+            let aspect = CGFloat(image.width) / CGFloat(image.height)
+            let width = min(geo.size.width, geo.size.height * aspect)
+            let side = (geo.size.width - width) / 2
+            ZStack {
+                if side > 0.25 {
+                    HStack(spacing: 0) {
+                        edge(at: 0, width: side + 0.5)
+                        Spacer(minLength: 0)
+                        edge(at: image.width - 1, width: side + 0.5)
+                    }
+                }
+                Artwork(image: image).frame(width: width)
+            }
+            .frame(width: geo.size.width, height: width / aspect)
+            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+        }
+    }
+
+    @ViewBuilder private func edge(at x: Int, width: CGFloat) -> some View {
+        if let column = image.cropping(to: CGRect(x: x, y: 0, width: 1, height: image.height)) {
+            Artwork(image: column).frame(width: width)
+        }
     }
 }
 
 private struct Layer: View {
     let animal: Companion
     let name: String
-    var shake = false
+    @State private var displayed: (Companion, CGImage)?
 
     var body: some View {
-        if let frame = FrameStore.shared.image(name, animal: animal, shake: shake) {
-            Image(decorative: frame, scale: 2)
-                .resizable()
-                .interpolation(.high)
-                .accessibilityHidden(true)
+        ZStack {
+            if let displayed, displayed.0 == animal { Artwork(image: displayed.1) }
+        }
+        .task(id: animal.rawValue + name) {
+            guard let image = await Layers.shared.image(name, for: animal), !Task.isCancelled else { return }
+            displayed = (animal, image)
         }
     }
+}
+
+/// Keep the last good drawing visible while its successor is being prepared.
+private struct MotionLayer: View {
+    let sample: MotionSample
+    @State private var stream: MotionBuffer?
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var probe = DrawingProbe()
+    #endif
+
+    var body: some View {
+        ZStack {
+            if let image = stream?.image {
+                if sample.track.pose == .shake { ShakeArtwork(image: image) }
+                else { Artwork(image: image) }
+            } else if sample.track.pose != .shake {
+                RestingLayers(animal: sample.track.animal)
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: sample.index) { old, new in
+            if new < old { probe.finish(sample.track) }
+        }
+        .onChange(of: stream?.image.map { ObjectIdentifier($0) }) {
+            if stream?.image != nil { probe.record() }
+        }
+        .onDisappear { probe.finish(sample.track) }
+        #endif
+        .onAppear {
+            let buffer = MotionBuffer()
+            stream = buffer
+            buffer.seek(sample)
+        }
+        .onChange(of: sample) { stream?.seek(sample) }
+        .onDisappear {
+            stream?.stop()
+            stream = nil
+        }
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator)
+/// Counts distinct images observed by SwiftUI, not hardware display refreshes.
+private final class DrawingProbe {
+    private static let enabled = ProcessInfo.processInfo.environment["LUMI_MOTION_TRACE"] == "1"
+    private var times: [TimeInterval] = []
+
+    func record() {
+        guard Self.enabled, times.count < 1200 else { return }
+        times.append(Date.timeIntervalSinceReferenceDate)
+    }
+
+    func finish(_ track: MotionTrack) { finish(track.animal, track.pose.rawValue) }
+
+    func finish(_ animal: Companion, _ scene: String) {
+        guard Self.enabled else { return }
+        let samples = zip(times.dropFirst(), times).map { ($0 - $1) * 1000 }.sorted()
+        let p95 = samples.isEmpty ? 0 : Int(samples[samples.count * 95 / 100].rounded())
+        let worst = Int((samples.last ?? 0).rounded())
+        let count = times.count
+        let span = Int(((times.last ?? 0) - (times.first ?? 0)) * 1000)
+        let hitches = samples.filter { $0 > 55 }.count
+        let line = "LumiMotion \(animal.rawValue) \(scene) draws=\(count) spanMs=\(span) p95Ms=\(p95) maxMs=\(worst) gapsOver55ms=\(hitches)"
+        NSLog("%@", line)
+        times.removeAll()
+    }
+}
+#endif
+
+private struct RestingLayers: View {
+    let animal: Companion
+    var face = "mouth0"
+    var angle = 0.0
+    var nod = 0.0
+    var bob = 0.0
+    var tail = 0.0
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                if animal == .squirrel {
+                    Layer(animal: animal, name: "tail")
+                        .rotationEffect(.degrees(tail), anchor: UnitPoint(x: 0.61, y: 0.79))
+                }
+                Layer(animal: animal, name: "body")
+                    .scaleEffect(x: 1 - bob * 0.4, y: 1 + bob, anchor: .bottom)
+                Layer(animal: animal, name: face)
+                    .rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.5, y: 0.44))
+                    .offset(x: geo.size.width * sin(angle * .pi / 180) * 0.022,
+                            y: geo.size.height * (nod - bob * 0.61))
+            }
+        }
+    }
+}
+
+enum CompanionTiming {
+    /// On iPhone the display drives the rig. Cap idle work on the Watch.
+    #if os(iOS)
+    static let active: Double? = nil
+    static let resting: Double? = nil
+    #else
+    static let active = 1.0 / 60
+    static let resting = 1.0 / 30
+    #endif
+    private static let origin = Date.now.addingTimeInterval(-17)
+    static func clock(_ date: Date) -> Double { date.timeIntervalSince(origin) }
 }
 
 struct CompanionPortrait: View {
@@ -57,7 +217,7 @@ struct CompanionPortrait: View {
     }
 }
 
-/// Play the companion's existing frames once, then return to the stable control icon.
+/// One elapsed-time performance. Do not accumulate delay with one timer per frame.
 struct CompanionFeedback: View {
     let animal: Companion
     let active: Bool
@@ -65,15 +225,18 @@ struct CompanionFeedback: View {
     let symbol: String
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
-    @State private var reacting = false
+    @State private var start: Date?
     @State private var chosenPose = Pose.idle
-    @State private var frame = 0
 
     var body: some View {
         ZStack {
-            if reacting {
-                Layer(animal: animal, name: chosenPose.rawValue + String(frame))
-                    .frame(width: 38, height: 38)
+            if let start, chosenPose.hasFrames {
+                TimelineView(.animation(minimumInterval: CompanionTiming.resting)) { tick in
+                    let sample = MotionSample(animal: animal, pose: chosenPose,
+                                              time: tick.date.timeIntervalSince(start), duration: 1.08)
+                    MotionLayer(sample: sample)
+                        .frame(width: 38, height: 38)
+                }
             } else {
                 Image(systemName: symbol)
             }
@@ -81,21 +244,16 @@ struct CompanionFeedback: View {
         .frame(width: 32, height: 34)
         .accessibilityHidden(true)
         .onChange(of: active) {
-            frame = 0
             chosenPose = pose
-            reacting = active && !reduced && phase == .active
+            start = active && !reduced && phase == .active ? .now : nil
         }
-        .onChange(of: phase) { if phase != .active { reacting = false } }
-        .onChange(of: reduced) { if reduced { reacting = false } }
-        .onDisappear { reacting = false }
-        .task(id: reacting) {
-            guard reacting else { return }
-            for index in 0..<12 {
-                guard !Task.isCancelled else { return }
-                frame = index
-                do { try await Task.sleep(for: .milliseconds(90)) } catch { return }
-            }
-            reacting = false
+        .onChange(of: phase) { if phase != .active { start = nil } }
+        .onChange(of: reduced) { if reduced { start = nil } }
+        .onDisappear { start = nil }
+        .task(id: start) {
+            guard start != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.08)) } catch { return }
+            start = nil
         }
     }
 }
@@ -108,13 +266,12 @@ struct Avatar: View {
     var body: some View {
         let running = studio.isRunning
         let still = reduced || studio.sheet != nil || (!running && !studio.isHome)
-        let activeVoice = studio.cue?.pose == .speak
-        let rate = studio.isHome ? 12.0 : (activeVoice ? 25.0 : 16.0)
-        TimelineView(.animation(minimumInterval: 1 / rate, paused: still)) { tick in
+        let interval = studio.isHome ? CompanionTiming.resting : CompanionTiming.active
+        TimelineView(.animation(minimumInterval: interval, paused: still)) { tick in
             let time = studio.playTime(tick.date)
             let amplitude = studio.playingSound && running ? studio.player.amplitude(at: time) : 0
             let pose = studio.cue?.pose ?? .idle
-            let clock = still ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1440)
+            let clock = still ? 0 : CompanionTiming.clock(tick.date)
             AnimalFrame(animal: studio.animal, pose: pose, duration: studio.cue?.seconds ?? 1,
                         time: time, clock: clock, amplitude: amplitude, still: still)
         }
@@ -132,10 +289,9 @@ struct LiveCompanion: View {
 
     var body: some View {
         let still = reduced || hidden || phase != .active || dimmed
-        let rate = talk.pose == .speak ? 24.0 : (talk.pose.hasFrames ? 18.0 : 12.0)
-        TimelineView(.animation(minimumInterval: 1 / rate, paused: still)) { tick in
+        TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: still)) { tick in
             let elapsed = max(0, tick.date.timeIntervalSince(talk.motionStart))
-            let clock = still ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1440)
+            let clock = still ? 0 : CompanionTiming.clock(tick.date)
             let busy = talk.phase == .thinking || talk.phase == .transcribing
             let work = busy && !still && talk.pose.hasFrames
                 ? WorkingGesture(talk.pose, animal: animal, variant: talk.workVariant, elapsed: elapsed) : nil
@@ -149,6 +305,13 @@ struct LiveCompanion: View {
 
 #endif
 
+struct StageReaction {
+    let feeling: Feeling
+    let seconds: Double
+    let variant: Int
+    var previous: Expression?
+}
+
 struct AnimalFrame: View {
     let animal: Companion
     let pose: Pose
@@ -157,34 +320,65 @@ struct AnimalFrame: View {
     let clock: Double
     let amplitude: Double
     let still: Bool
+    var reaction: StageReaction?
+    #if DEBUG && targetEnvironment(simulator) && os(iOS)
+    @State private var probe = DrawingProbe()
+    #endif
+
+    private var expression: Expression? {
+        guard let reaction else { return nil }
+        let pose = Expression(feeling: reaction.feeling, animal: animal,
+                              seconds: reaction.seconds, variant: reaction.variant, reduced: still)
+        return still ? pose : pose.entering(from: reaction.previous, seconds: reaction.seconds)
+    }
 
     var body: some View {
+        let motion = expression
         GeometryReader { geo in
             let edge = min(geo.size.height * 0.96, geo.size.width * 0.89)
             let floor = geo.size.height - edge * 0.06
-            let hop = pose == .joy && !still ? 0.031 * edge * exp(-pow((time - 0.38) / 0.15, 2)) : 0
+            let hop = pose == .joy && !still ? 0.031 * edge * exp(-pow((time / duration - 0.26) / 0.11, 2)) : 0
             let sag = still ? 0 : 0.004 * edge * sin(clock * 2.45) - hop
             let bob = still ? 0 : sin(clock * 2.76) * 0.006 + sin(clock * 1.94) * 0.003
-            Perch(y: floor + sag, drop: edge * 0.091 + sag, listening: pose == .listen)
+            let wire = floor + sag - edge * (motion?.hop ?? 0) * 0.42
+            Perch(y: wire, drop: edge * 0.091 + wire - floor, listening: pose == .listen)
             ZStack {
                 if pose.hasFrames {
-                    let frame = still ? (pose == .joy ? 5 : 10) : Int(min(11, max(0, time / duration * 12)))
-                    Layer(animal: animal, name: pose.rawValue + String(frame))
+                    let stillTime = duration * (pose == .joy ? 0.28 : 0.82)
+                    let sample = MotionSample(animal: animal, pose: pose, time: still ? stillTime : time,
+                                              duration: duration, fixed: still)
+                    MotionLayer(sample: sample)
+                        .id(sample.track.pose)
+                        .transition(.opacity)
                 } else {
-                    if animal == .squirrel {
-                        Layer(animal: animal, name: "tail")
-                            .rotationEffect(.degrees(tail), anchor: UnitPoint(x: 0.61, y: 0.79))
+                    acting(motion, edge: edge, bob: bob)
+                        .transition(.opacity)
+                    if let reaction {
+                        ExpressionAccents(feeling: reaction.feeling, animal: animal,
+                                          seconds: reaction.seconds, variant: reaction.variant, reduced: still)
                     }
-                    Layer(animal: animal, name: "body")
-                        .scaleEffect(x: 1 - bob * 0.4, y: 1 + bob, anchor: .bottom)
-                    Layer(animal: animal, name: face)
-                        .rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.5, y: 0.44))
-                        .offset(x: edge * sin(angle * .pi / 180) * 0.022, y: edge * (nod - bob * 0.61))
                 }
             }
+            .animation(still ? nil : .easeInOut(duration: 0.12), value: pose)
             .frame(width: edge, height: edge)
             .position(x: geo.size.width / 2, y: floor + sag - edge * 0.446)
         }
+        .task(id: animal, priority: .utility) { if !still { await Layers.shared.warm(animal) } }
+        #if DEBUG && targetEnvironment(simulator) && os(iOS)
+        .onChange(of: clock) { if !pose.hasFrames && !still { probe.record() } }
+        .onChange(of: reaction?.feeling) { old, _ in probe.finish(animal, old?.rawValue ?? "idle") }
+        .onDisappear { if !pose.hasFrames { probe.finish(animal, reaction?.feeling.rawValue ?? "idle") } }
+        #endif
+    }
+
+    private func acting(_ motion: Expression?, edge: Double, bob: Double) -> some View {
+        let squash = motion?.squash ?? 0
+        return RestingLayers(animal: animal, face: motion?.face ?? face,
+                             angle: angle + (motion?.angle ?? 0), nod: nod + (motion?.nod ?? 0),
+                             bob: bob, tail: tail + (motion?.tail ?? 0))
+            .scaleEffect(x: 1 + squash * 0.45, y: 1 - squash, anchor: .bottom)
+            .rotationEffect(.degrees(motion?.lean ?? 0), anchor: .bottom)
+            .offset(y: -edge * (motion?.hop ?? 0))
     }
 
     private var face: String {
@@ -252,7 +446,7 @@ struct ShakeScene: View {
     let studio: Studio
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0/15, paused: !studio.isRunning)) { tick in
+        TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: !studio.isRunning || reduced)) { tick in
             let time = studio.playTime(tick.date)
             ShakeMoment(animal: studio.animal, time: time, reduced: reduced)
         }
@@ -271,12 +465,13 @@ struct ShakeMoment: View {
     var body: some View {
         let scene = min(3, Self.bounds.lastIndex(where: { $0 <= time }) ?? 0)
         let still = [1.73, 6.92, 11.74, 17.48][scene]
-        let frame = Int(min(230, max(0, (reduced ? still : time) * 12)))
+        let sample = MotionSample(animal: animal, pose: .shake, time: reduced ? still : time,
+                                  duration: 19.2, fixed: reduced)
         let captions = ["Ich seh das jetzt anders.", "Hatschi!", "Fertig?", time < 16 ? "Moment!" : "Noch mal!"]
         let show = (1.8...3.32).contains(time) || (7.5...8.48).contains(time) || (11.4...12.62).contains(time) ||
                    (14.83...15.82).contains(time) || (17.15...18.53).contains(time)
         ZStack {
-            Layer(animal: animal, name: String(format: "%03d", frame), shake: true)
+            MotionLayer(sample: sample)
             Text(show ? captions[scene] : "")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.lagoon)
@@ -299,33 +494,11 @@ struct ActingCompanion: View {
     @State private var settled = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: reduced || settled || phase != .active)) { tick in
+        TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: reduced || settled || phase != .active)) { tick in
             let time = settled ? Expression.duration : max(0, min(Expression.duration, tick.date.timeIntervalSince(start)))
-            let motion = Expression(feeling: feeling, animal: animal, seconds: time, variant: variant, reduced: reduced)
-            GeometryReader { geo in
-                let side = min(geo.size.width * 0.86, geo.size.height * 0.90)
-                let floor = geo.size.height - 0.06 * side
-                let wire = floor - side * motion.hop * 0.42
-                Perch(y: wire, drop: side * 0.09 + wire - floor, listening: false)
-                ZStack {
-                    ZStack {
-                        if animal == .squirrel {
-                            Layer(animal: animal, name: "tail")
-                                .rotationEffect(.degrees(motion.tail), anchor: UnitPoint(x: 0.61, y: 0.79))
-                        }
-                        Layer(animal: animal, name: "body")
-                        Layer(animal: animal, name: motion.face)
-                            .rotationEffect(.degrees(motion.angle), anchor: UnitPoint(x: 0.5, y: 0.44))
-                            .offset(y: side * motion.nod)
-                    }
-                    .scaleEffect(x: 1 + motion.squash * 0.45, y: 1 - motion.squash, anchor: .bottom)
-                    .rotationEffect(.degrees(motion.lean), anchor: .bottom)
-                    .offset(y: -side * motion.hop)
-                    ExpressionAccents(feeling: feeling, animal: animal, seconds: time, variant: variant, reduced: reduced)
-                }
-                .frame(width: side, height: side)
-                .position(x: geo.size.width * 0.5, y: floor - side * 0.446)
-            }
+            AnimalFrame(animal: animal, pose: .idle, duration: Expression.duration, time: time,
+                        clock: CompanionTiming.clock(tick.date), amplitude: 0, still: reduced,
+                        reaction: StageReaction(feeling: feeling, seconds: time, variant: variant))
         }
         .task(id: start) {
             settled = false

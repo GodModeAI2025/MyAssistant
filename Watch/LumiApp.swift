@@ -54,6 +54,12 @@ struct LumiRoot: View {
                 if let route = env["LUMI_EXAMPLE"] {
                     if let demo = Example(rawValue: route) { studio.start(demo) }
                     else if let panel = Panel(rawValue: route) { studio.present(panel) }
+                    #if targetEnvironment(simulator)
+                    if route == "failureLayout", !studio.audible {
+                        studio.showVoice()
+                        studio.call.showFailurePreview()
+                    }
+                    #endif
                 }
             }
             #endif

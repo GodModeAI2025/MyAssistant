@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 final class SpeechOutput {
     private let audio = WatchTurnAudio()
+    private var startup: Task<Void, Never>?
     private var turn: UUID?
     private var engine: AVSpeechSynthesizer?
     private var delegate: SpeechEvents?
@@ -49,15 +50,22 @@ final class SpeechOutput {
         let id = UUID()
         turn = id
         completion = onEnd
-        do {
-            try audio.begin(.playback) { [weak self] in
-                self?.complete(id, success: false)
+        startup = Task { [weak self] in
+            guard let self, self.turn == id else { return }
+            do {
+                try await self.audio.begin(.playback) { [weak self] _ in
+                    self?.complete(id, success: false)
+                }
+                guard self.turn == id, !Task.isCancelled else { return }
+                self.play(text, voice: voice, id: id, onWord: onWord)
+            } catch {
+                self.complete(id, success: false)
             }
-        } catch {
-            complete(id, success: false)
-            return
         }
+    }
 
+    private func play(_ text: String, voice: AVSpeechSynthesisVoice, id: UUID,
+                      onWord: @escaping @MainActor (NSRange) -> Void) {
         // Keep the original UTF-16 offsets, including whitespace, for the view.
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
@@ -90,6 +98,8 @@ final class SpeechOutput {
 
     func stop() {
         turn = nil
+        startup?.cancel()
+        startup = nil
         completion = nil
         timeout?.cancel()
         timeout = nil

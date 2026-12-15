@@ -116,6 +116,23 @@ struct Expression {
     private(set) var lean = 0.0
     private(set) var squash = 0.0
 
+    /// A repeated tap starts from the actual pose, even midway through a jump.
+    func entering(from previous: Self?, seconds: Double) -> Self {
+        guard let previous, seconds < 0.18 else { return self }
+        let x = max(0, seconds / 0.18)
+        let weight = x * x * (3 - 2 * x)
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * weight }
+        var result = self
+        result.angle = mix(previous.angle, angle)
+        result.nod = mix(previous.nod, nod)
+        result.tail = mix(previous.tail, tail)
+        result.hop = mix(previous.hop, hop)
+        result.lean = mix(previous.lean, lean)
+        result.squash = mix(previous.squash, squash)
+        if weight < 0.48 { result.face = previous.face }
+        return result
+    }
+
     init(feeling: Feeling, animal: Companion, seconds: Double, variant: Int, reduced: Bool) {
         let b = Beat(animal, seconds, variant, reduced)
         let t = b.t

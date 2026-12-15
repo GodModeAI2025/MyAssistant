@@ -76,6 +76,13 @@ struct LiveRoom: View {
             .animation(reduced ? nil : .easeInOut(duration: 0.20), value: share)
         }
         .navigationTitle(talk.status)
+        .onAppear {
+            if studio.showSentenceNotice {
+                studio.showSentenceNotice = false
+                if talk.recordingProblem == nil { notice = true }
+                else { speechHelp = true }
+            }
+        }
         .navigationDestination(isPresented: $edit) {
             ComposeTurn(talk: talk, draft: $draft, editing: $edit)
         }
@@ -346,7 +353,7 @@ private struct RecordingNotice: View {
                     showing = false
                     talk.record()
                 }.tint(Color.coral)
-                if talk.language != nil && talk.studio?.audible == true {
+                if !talk.cloud && talk.studio?.audible == true {
                     Text("Im Dialog öffnet sich das Mikrofon nach jeder Antwort erneut, für bis zu vier Beiträge. Die Stopptaste beendet den Dialog.")
                     if let language = talk.language {
                         Text(language == .english

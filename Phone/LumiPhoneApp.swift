@@ -112,7 +112,7 @@ private struct PhoneHome: View {
         .onChange(of: device.chatProblem) { relay.publishAvailability() }
         .onChange(of: device.permission) {
             if device.permission != .authorized, relay.live.route == .local {
-                relay.live.close("Die Spracherkennung wurde auf dem iPhone ausgeschaltet.")
+                relay.stopLive(.permission)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -159,7 +159,7 @@ private struct WatchStatus: View {
 
     private var detail: String {
         if !relay.enabled { return "Verbindung ausgeschaltet" }
-        if let mode = relay.live.route { return mode == .local ? "Lumi Live · Lokal" : "Lumi Live · OpenAI" }
+        if let mode = relay.live.route { return mode == .local ? relay.live.status : "Lumi Live · OpenAI" }
         if relay.busy { return "Lumi bearbeitet eine Anfrage …" }
         return relay.connected ? "Jetzt erreichbar" : "Öffne Lumi auf deiner Watch."
     }
@@ -203,13 +203,18 @@ private struct LiveSetup: View {
                 Label(device.speechLanguages.contains(.german) ? "Deutsch ist bereit" : "Deutsch noch nicht bereit",
                       systemImage: device.speechLanguages.contains(.german) ? "checkmark.circle.fill" : "info.circle")
                     .foregroundStyle(device.speechLanguages.contains(.german) ? Color.lumiTint : .secondary)
+                if !relay.live.status.isEmpty {
+                    Text(relay.live.status)
+                        .font(.subheadline)
+                        .accessibilityIdentifier("live-step")
+                }
                 if relay.live.route != nil {
                     Button("Live auf der Uhr beenden", role: .destructive) {
-                        relay.live.close("Gespräch auf dem iPhone beendet.")
+                        relay.stopLive(.hangUp)
                     }
                 }
             } header: {
-                Text("Mit der Uhr sprechen")
+                Text("Mit der Uhr sprechen · Build \(LiveProbe.installedBuild)")
             } footer: {
                 Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
             }
@@ -256,6 +261,9 @@ private struct SpeechSettings: View {
                     Text("Deutsch, Englisch und Spanisch sind für die Spracherkennung gerade nicht verfügbar.")
                 } else {
                     Label(device.speechLanguages.map(\.name).formatted(.list(type: .and)), systemImage: "waveform")
+                }
+                if device.speechLanguages.count < PhoneLanguage.allCases.count {
+                    Button("Verfügbarkeit neu prüfen", systemImage: "arrow.clockwise", action: device.refreshSpeech)
                 }
             case .denied:
                 if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -614,26 +622,37 @@ private struct PhoneStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var appearance = Date.now
     @State private var mood: Feeling?
+    @State private var previous: Expression?
     @State private var take = 0
+    @State private var visible = true
+
+    private func react(_ feeling: Feeling) {
+        guard !busy else { return }
+        let now = Date.now
+        let elapsed = now.timeIntervalSince(appearance)
+        previous = mood.map {
+            Expression(feeling: $0, animal: animal, seconds: elapsed, variant: take, reduced: reduced)
+                .entering(from: previous, seconds: elapsed)
+        }
+        appearance = now
+        take = (take + 1) % 3
+        mood = feeling
+    }
 
     var body: some View {
         Button {
-            guard !busy else { return }
-            appearance = .now
-            take = (take + 1) % 3
-            mood = Feeling.allCases.filter { $0 != mood }.randomElement()
+            if let next = Feeling.allCases.filter({ $0 != mood }).randomElement() { react(next) }
         } label: {
             ZStack(alignment: .topLeading) {
-                if let mood, !busy {
-                    ActingCompanion(animal: animal, feeling: mood, start: appearance, variant: take)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 12, paused: reduced || phase != .active)) { tick in
-                        let t = max(0, tick.date.timeIntervalSince(appearance))
-                        let loop = t.truncatingRemainder(dividingBy: 4.7)
-                        AnimalFrame(animal: animal, pose: busy && loop <= activity.duration ? activity.pose : .idle,
-                                    duration: activity.duration, time: loop, clock: t,
-                                    amplitude: 0, still: reduced)
-                    }
+                // One rig and one clock throughout a reaction. Switching between
+                // two differently sized views used to move the feet on every tap.
+                TimelineView(.animation(paused: reduced || phase != .active || !visible)) { tick in
+                    let t = max(0, tick.date.timeIntervalSince(appearance))
+                    let loop = t.truncatingRemainder(dividingBy: 4.7)
+                    let reaction = mood.map { StageReaction(feeling: $0, seconds: t, variant: take, previous: previous) }
+                    AnimalFrame(animal: animal, pose: busy && loop < activity.duration ? activity.pose : .idle,
+                                duration: activity.duration, time: loop, clock: CompanionTiming.clock(tick.date),
+                                amplitude: 0, still: reduced, reaction: busy ? nil : reaction)
                 }
                 Text(busy ? activity.name : mood?.title ?? "Lumi")
                     .font(.subheadline.weight(.semibold))
@@ -646,8 +665,28 @@ private struct PhoneStage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(animal.name) · \(busy ? activity.name : mood?.title ?? "Gefühl zeigen")")
-        .onChange(of: animal) { mood = nil; appearance = .now }
-        .onChange(of: busy) { mood = nil; appearance = .now }
+        .accessibilityIdentifier("phoneCompanion")
+        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onChange(of: animal) { mood = nil; previous = nil; appearance = .now }
+        .onChange(of: busy) { mood = nil; previous = nil; appearance = .now }
+        #if DEBUG && targetEnvironment(simulator)
+        .task(id: phase == .active && visible ? animal : nil) {
+            // Repeatable visual-only timings without a UI inspector or
+            // screenshot blocking the app between successive ticks.
+            guard phase == .active, visible, !reduced,
+                  ProcessInfo.processInfo.environment["LUMI_MOTION_BENCH"] == "1" else { return }
+            NSLog("LumiMotion bench start")
+            do {
+                try await Task.sleep(for: .seconds(2))
+                for feeling in Feeling.allCases {
+                    guard !busy, visible, phase == .active, !reduced else { return }
+                    react(feeling)
+                    try await Task.sleep(for: .seconds(Expression.duration + 0.25))
+                }
+                NSLog("LumiMotion bench complete")
+            } catch {}
+        }
+        #endif
         .task(id: appearance) {
             guard mood != nil else { return }
             do { try await Task.sleep(for: .seconds(Expression.duration)) } catch { return }

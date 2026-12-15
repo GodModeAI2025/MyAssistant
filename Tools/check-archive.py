@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import plistlib
 import subprocess
+import struct
 import sys
 
 
@@ -59,13 +60,63 @@ models = list(phone.rglob('*.gguf'))
 require(len(models) == 1 and models[0].parent == phone / 'WatchModel', 'GGUF must be on the iPhone only')
 require(digest(models[0]) == '3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d', 'model SHA-256')
 root = Path(__file__).resolve().parents[1]
-for folder, extension, count in [('Characters', 'png', 173), ('Shake', 'jpg', 462)]:
-    resources = list((watch / folder).rglob('*.' + extension))
-    require(len(resources) == count, 'unexpected frame count in ' + folder)
-    for frame in resources:
-        original = root / 'Resources' / frame.relative_to(watch)
-        require(digest(original) == digest(frame), 'modified frame ' + str(frame.relative_to(watch)))
-    print(f'{folder}: {count} original frames')
+if version[0] != '0.3.0' or int(version[1]) >= 11:
+    for bundle, source, key in [
+        (watch, 'Lumi', 'NSMicrophoneUsageDescription'),
+        (phone, 'Phone', 'NSSpeechRecognitionUsageDescription'),
+    ]:
+        expected = plistlib.loads((root / 'Config' / (source + '.plist')).read_bytes()).get(key)
+        actual = plistlib.loads((bundle / 'Info.plist').read_bytes()).get(key)
+        require(expected and actual == expected, 'missing or stale ' + key)
+    print('Watch microphone and iPhone speech permission descriptions verified')
+if version[0] == '0.3.0' and int(version[1]) <= 10:
+    for folder, extension, count in [('Characters', 'png', 173), ('Shake', 'jpg', 462)]:
+        resources = list((watch / folder).rglob('*.' + extension))
+        require(len(resources) == count, 'unexpected frame count in ' + folder)
+        for frame in resources:
+            original = root / 'Resources' / frame.relative_to(watch)
+            require(digest(original) == digest(frame), 'modified frame ' + str(frame.relative_to(watch)))
+        print(f'{folder}: {count} original frames')
+else:
+    counts = dict(build=93, read=81, write=84, think=74, joy=74, count=74, shake=576)
+    require(not (watch / 'MotionExtra').exists(), 'iPhone drawings included on Watch')
+    for bundle in (watch, phone):
+        for folder, extension, count in [('Characters', 'png', 29), ('Shake', 'mp3', 2)]:
+            resources = [item for item in (bundle / folder).rglob('*') if item.is_file()]
+            require(len(resources) == count, 'unexpected resources in ' + folder)
+            for item in resources:
+                relative = item.relative_to(bundle)
+                require(item.suffix == '.' + extension, 'wrong extension in ' + folder)
+                require(digest(root / 'Resources' / relative) ==
+                        digest(root / 'Resources/Runtime' / relative) == digest(item),
+                        'modified resource ' + str(relative))
+        for folder in (['Motion', 'MotionExtra'] if bundle == phone else ['Motion']):
+            tracks = list((bundle / folder).rglob('*.lumi'))
+            require(len(tracks) == 14, 'wrong number of tracks in ' + folder)
+            for animal in ['bird', 'squirrel']:
+                for name, count in counts.items():
+                    path = Path(folder) / animal / (name + '.lumi')
+                    item = bundle / path
+                    require(item.is_file() and digest(item) == digest(root / 'Resources' / path),
+                            'missing or stale track ' + str(path))
+                    data = item.read_bytes()
+                    require(data[:8] == struct.pack('<4sI', b'LM02', count), 'track header ' + str(path))
+                    offsets = struct.unpack_from(f'<{count+1}I', data, 8)
+                    require(offsets[0] == 8 + 4*(count+1) and offsets[-1] == len(data), 'track length')
+                    frames = set()
+                    for start, end in zip(offsets, offsets[1:]):
+                        require(start + 16 < end <= len(data), 'track index')
+                        size = struct.unpack_from('<I', data, start)[0]
+                        split = start + 4 + size
+                        require(data[start+4:start+6] == bytes.fromhex('ffd8') and split <= end, 'color channel')
+                        require((name == 'shake' and split == end) or
+                                (name != 'shake' and data[split:split+2] == bytes.fromhex('ffd8')), 'coverage channel')
+                        frames.add(sha256(data[start:end]).digest())
+                    require(len(frames) == count, 'repeated drawing in ' + str(path))
+            print(f'{bundle.name} {folder}: {2 * sum(counts.values())} verified frames')
+        binary = (bundle / bundle.stem).read_bytes()
+        require(b'LUMI_MOTION_TRACE' not in binary and b'LUMI_MOTION_BENCH' not in binary,
+                'debug trace in production')
 for name in ['NOTICE.txt', 'LFM-1.0.txt', 'NobodyWho-EUPL-1.2.txt']:
     require((watch / name).is_file() and (phone / 'WatchModel' / name).is_file(), 'missing ' + name)
     require(digest(watch / name) == digest(phone / 'WatchModel' / name) ==
@@ -83,6 +134,7 @@ for bundle, source in [(phone, 'Phone'), (watch, 'Watch')]:
                 'missing optional cloud disclosures')
         require(all(item.get('NSPrivacyCollectedDataTypeTracking') is False for item in disclosures),
                 'unexpected tracking use')
-require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary,
+require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary
+        and b'failureLayout' not in watch_binary,
         'debug controls in production')
 print('Archive check passed')

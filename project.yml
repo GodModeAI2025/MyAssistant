@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    CURRENT_PROJECT_VERSION: "10"
+    CURRENT_PROJECT_VERSION: "11"
     MARKETING_VERSION: "0.3.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
@@ -31,10 +31,16 @@ targets:
       - path: Resources/WatchModel
         type: folder
         buildPhase: resources
-      - path: Resources/Characters
+      - path: Resources/Motion
         type: folder
         buildPhase: resources
-      - path: Resources/Shake
+      - path: Resources/MotionExtra
+        type: folder
+        buildPhase: resources
+      - path: Resources/Runtime/Characters
+        type: folder
+        buildPhase: resources
+      - path: Resources/Runtime/Shake
         type: folder
         buildPhase: resources
     dependencies:
@@ -75,10 +81,13 @@ targets:
       - path: Resources/Audio
         type: folder
         buildPhase: resources
-      - path: Resources/Characters
+      - path: Resources/Motion
         type: folder
         buildPhase: resources
-      - path: Resources/Shake
+      - path: Resources/Runtime/Characters
+        type: folder
+        buildPhase: resources
+      - path: Resources/Runtime/Shake
         type: folder
         buildPhase: resources
     dependencies:

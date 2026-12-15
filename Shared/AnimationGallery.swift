@@ -4,7 +4,7 @@ enum Act: String, CaseIterable, Identifiable {
     case idle, listen, think, read, count, build, write, speak, joy
     var id: String { rawValue }
     var pose: Pose { Pose(rawValue: rawValue) ?? .idle }
-    var duration: Double { pose.hasFrames ? 2.45 : 4.5 }
+    var duration: Double { pose.hasFrames ? Double(pose.sampleCount) / MotionSample.rate : 4.5 }
     static func working(on text: String) -> Act {
         switch text.lowercased().split(whereSeparator: \.isWhitespace).first {
         case "baue", "bau", "konstruiere", "plane", "entwirf": .build
@@ -107,11 +107,10 @@ struct PerformanceView: View {
         if case .mood(let feeling) = performance {
             ActingCompanion(animal: animal, feeling: feeling, start: start, variant: variant)
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing || reduced || phase != .active)) { tick in
+            TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: !playing || reduced || phase != .active)) { tick in
                 let t = min(performance.duration, max(0, tick.date.timeIntervalSince(start)))
                 if case .shake(let shake) = performance {
-                    ShakeMoment(animal: animal, time: shake.start + min(t, shake.duration - 0.02), reduced: reduced)
-                        .aspectRatio(0.82, contentMode: .fit)
+                    ShakeMoment(animal: animal, time: shake.start + min(t, shake.duration - 0.001), reduced: reduced)
                 } else if case .activity(let act) = performance {
                     let mouth = act == .speak ? abs(sin(16 * t)) * max(0.0, sin(4 * t + 0.3)) : 0
                     AnimalFrame(animal: animal, pose: act.pose, duration: act.duration, time: t,
@@ -130,10 +129,17 @@ struct ActScene: View {
     @State private var playing = true
     @State private var variant = 0
 
+    private var stageHeight: CGFloat {
+        #if os(iOS)
+        if case .shake = performance { return 540 }
+        #endif
+        return 360
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             PerformanceView(animal: animal, performance: performance, start: start, variant: variant, playing: playing)
-                .frame(maxWidth: .infinity, maxHeight: 360)
+                .frame(maxWidth: .infinity, maxHeight: stageHeight)
                 .background(Color.black)
             Button {
                 variant = (variant + 1) % 3

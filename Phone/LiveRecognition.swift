@@ -2,6 +2,24 @@ import AVFoundation
 import Foundation
 import Speech
 
+/// Keep service errors separate from an ordinary turn without words. The
+/// underlying system error can contain private text. Only expose its number.
+struct RecognitionIssue: Sendable {
+    let noWords: Bool
+    let code: Int
+
+    nonisolated init(_ error: Error) {
+        let value = error as NSError
+        code = value.code
+        noWords = value.domain == "kAFAssistantErrorDomain" && value.code == 1110
+    }
+
+    func description(for language: String) -> String {
+        let name = PhoneLanguage(rawValue: language)?.name ?? language
+        return "iPhone-Spracherkennung (Code \(code)). Prüfe \(name) unter „Lumi Live“ auf dem iPhone."
+    }
+}
+
 extension RecognitionCandidate {
     nonisolated static func finalResult(_ result: SFSpeechRecognitionResult?) -> Self? {
         guard let result, result.isFinal else { return nil }
@@ -19,11 +37,12 @@ extension RecognitionCandidate {
 @MainActor
 final class LiveRecognition {
     /// A recognition task may finalize before the watch even detects a pause.
-    /// The interpreter can recover from memory. Chat must never act on it.
+    /// The owner retries with the complete utterance, never a partial command.
     struct EarlyFinal: LocalizedError {
         var errorDescription: String? { "Die Erkennung endete zu früh. Bitte sprich den Satz erneut." }
     }
     private let recognizer: SFSpeechRecognizer
+    private let language: String
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var recognition: SFSpeechRecognitionTask?
     private var deadline: Task<Void, Never>?
@@ -44,6 +63,7 @@ final class LiveRecognition {
             throw RelayFailure("Erlaube die lokale Spracherkennung für \(language) auf deinem iPhone.")
         }
         self.recognizer = recognizer
+        self.language = language
         self.send = send
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = streaming
@@ -53,9 +73,10 @@ final class LiveRecognition {
             let text = result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let finished = result?.isFinal == true
             let candidate = RecognitionCandidate.finalResult(result)
-            let failed = error != nil || result == nil
+            let issue = error.map(RecognitionIssue.init)
+            let missing = result == nil
             DispatchQueue.main.async {
-                self?.receive(text, finished: finished, failed: failed, candidate: candidate)
+                self?.receive(text, finished: finished, error: issue, missing: missing, candidate: candidate)
             }
         }
         expire(after: 32)
@@ -106,7 +127,8 @@ final class LiveRecognition {
         }
     }
 
-    private func receive(_ text: String, finished: Bool, failed: Bool, candidate: RecognitionCandidate?) {
+    private func receive(_ text: String, finished: Bool, error: RecognitionIssue?, missing: Bool,
+                         candidate: RecognitionCandidate?) {
         guard !stopped, final == nil else { return }
         if text.count > 1200 {
             finish(.problem, "Bitte stelle eine kürzere Frage.")
@@ -114,10 +136,11 @@ final class LiveRecognition {
             guard let candidate else { finish(.empty, ""); return }
             final = candidate
             if ended { deliver(candidate) }
-        } else if failed {
-            // An empty phrase is often a cough or a tap. It isn't a command.
-            if draft.isEmpty { finish(.empty, "") }
-            else { finish(.problem, "Die lokale Spracherkennung wurde unterbrochen.") }
+        } else if let error {
+            if error.noWords, draft.isEmpty { finish(.empty, "") }
+            else { finish(.problem, error.description(for: language)) }
+        } else if missing {
+            finish(.empty, "")
         } else if !text.isEmpty && text != draft {
             draft = text
             send(.partial, text, nil)

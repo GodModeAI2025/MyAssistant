@@ -28,12 +28,14 @@ Für **Deutsch ↔ Spanisch** gilt derselbe Ablauf. Bei Unsicherheit fragt Lumi 
 
 ## Mit der Uhr sprechen
 
-Ab **0.3.0 (9)** kannst du ein Gespräch einmal starten und dann Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
+**Mit 0.3.0 (11) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
 
 1. Öffne auf dem iPhone **Lumi → Lumi Live**. Schalte **Watch-Verbindung** ein und wähle **Spracherkennung erlauben**. Warte, bis Deutsch bereit ist.
-2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Diese Abfrage funktioniert ohne Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** ein verfügbares iPhone mit Apple Intelligence.
-3. Für das Gespräch **Ton** einschalten und **Lokal starten** antippen. Erst dann fragt die Uhr nach der Mikrofonfreigabe. Mit „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ kannst du auch ohne Sprachmodell beginnen.
+2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Warte auf **Live-Rückweg bestätigt**. „Freigabe aus“ bedeutet, dass die Watch-Verbindung am iPhone noch ausgeschaltet ist. Der Test verwendet kein Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** ein verfügbares iPhone mit Apple Intelligence.
+3. Für das Gespräch **Ton** einschalten und **Lokal starten** antippen. Erst dann fragt die Uhr nach der Mikrofonfreigabe. Warte auf **Höre zu**. Mit „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ kannst du auch ohne Sprachmodell beginnen.
 4. Tippe zum Unterbrechen auf die Figur. Bei aktivem Echofilter kannst du auch dazwischenreden. Mit „Lumi, stopp“ oder der **roten Taste** beendest du das lokale Gespräch. **Letzte Zeit** zeigt danach technische Zeitwerte für die letzte Antwort.
+
+**Falls Live abbricht**, zeigt die Watch unter **Zuletzt** den letzten Schritt und darunter eine Erklärung. Über **Satzweise sprechen** kannst du mit getrennten Aufnahme- und Antwortphasen weitermachen. Die [Fehlerhilfe](Documentation/LIVE.md#wenn-etwas-fehlt) erklärt die Anzeigen. Das iPhone übernimmt die Erkennung auch bei der Modellauswahl „Apple Watch“.
 
 **Länger aktiv** ist pro lokalem Gespräch auswählbar. Damit bleibt das Mikrofon bei gesenktem Arm an, solange Lumi vorne bleibt. Zwei Minuten Pause, eine Stunde Gesamtdauer oder das Verlassen der App beenden die Sitzung. Die [Hinweise zur Watch-Anzeige](Documentation/LIVE.md#länger-aktiv) erklären die Grenzen von watchOS.
 
@@ -146,7 +148,7 @@ python3 Tools/check-site.py
 node --check docs/lumi.js
 ```
 
-Ein vorhandenes Release-Archiv lässt sich mit `python3 Tools/check-archive.py /Pfad/Lumi.xcarchive` prüfen. Der Test kontrolliert Signatur, Architektur, Zuordnung der Apps, Größe, Lizenzdateien, Datenschutzmanifeste sowie die Prüfsummen aller 635 Bilder und des iPhone-Modellpakets.
+Ein vorhandenes Release-Archiv lässt sich mit `python3 Tools/check-archive.py /Pfad/Lumi.xcarchive` prüfen. Der Test kontrolliert Signatur, Architektur, Zuordnung der Apps, Größe, Lizenzdateien, Datenschutzmanifeste sowie die Prüfsummen der Bildfolgen und des iPhone-Modellpakets. Die Watch enthält 2.112 Zeichnungen für Tätigkeiten und Schüttelszenen. Auf dem iPhone kommen 2.112 Zwischenbilder dazu.
 
 Der Modelltest nutzt den produktiven Swift-Code und dieselbe Modelldatei mit der macOS-Bibliothek von NobodyWho. Er braucht einen Apple-Silicon-Mac. Die Tests der beiden optionalen Dienste benötigen Node.js ab 22 und arbeiten mit simulierten Antworten. Die Xcode-Ziele benötigen kein Node.js.
 

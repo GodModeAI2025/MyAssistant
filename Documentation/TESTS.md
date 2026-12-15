@@ -1,5 +1,54 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
+## Build 11 auf dem Mac
+
+**Lumi Live und Einzelbeiträge** haben getrennte Wege. Für **Lokal starten** antwortet das iPhone direkt auf die Nachricht der Uhr. Bei **Ein Satz** und beim satzweisen Übersetzen löschte die frühere iPhone-Version die Datei bereits bei der Rückgabe ihres Pfads. Der Fehler ließ sich mit einer Textdatei nachstellen. Sie war direkt nach der Übergabe nicht mehr lesbar. Die neue Funktion behält die Datei während der asynchronen Verarbeitung und räumt bei Erfolg, Fehler und Abbruch auf.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Swift Testing | 85 Tests in 14 Testsuiten auf dem Mac bestanden, auch im Release-Modus aus einem frischen Export der Git-Dateien. Die Audiosuite war ausgeschlossen. Die drei Dateitests verwenden ausschließlich UTF-8-Text. |
+| Gekoppelte Simulatoren | Watch mit 46 mm und iPhone 18 Pro Max. Die Statusabfrage dauerte in zwei Durchläufen 855 und 1.596 ms bei ausgeschalteter sowie 1.472 und 1.293 ms bei eingeschalteter Freigabe. Die zweite, leere Live-Nachricht wurde jeweils bestätigt. Die letzte Version zeigte bei eingeschalteter Verbindung zusätzlich die fehlende Sprachfreigabe. Beim Ausschalten verschwand die Bestätigung. Diese Zeiten messen weder Spracherkennung noch Antwortlatenz. |
+| Bedienung bei einem Fehler | Mit einer vorgegebenen Fehlermeldung im Simulator öffnete „Satzweise sprechen“ den Hinweis für die Einzelaufnahme. Bei fehlender Freigabe erschien die Einrichtungshilfe. Auf 40 und 46 mm sind letzte Stufe, Erklärung und Taste ohne Scrollen zu sehen. |
+| Steuerlogik | Ein reines Textbeispiel prüft die einmalige Zustellung, unabhängig davon, ob die Erkennung oder die Bestätigung des Satzendes zuerst eintrifft. Veraltete Rückmeldungen, unbekannte Anfragen und Stopps für andere Sitzungen werden abgewiesen. |
+| NobodyWho | Der produktive Watch-Modellcode auf dem Apple-Silicon-Mac lieferte „Paris“, bei der Rückfrage „Rom“ und nach dem Neuladen drei Farben. Abbruch nach dem ersten Textfragment und Wiederverwendung des vorgeladenen Modells funktionierten. |
+| Signiertes Archiv | Xcode baute 0.3.0 (11) mit der iPhone-App für arm64 und der Watch-App samt Widget für arm64 und arm64_32. Die Watch-App hatte vor dem Ausdünnen 65.372.835 Byte. Der Archivcheck bestätigte Signaturen, Berechtigungstexte, Datenschutzangaben, alle Bildfolgen und die Modellprüfsumme. Die Testschalter für Layout und Bewegung sind im Release ausgeschlossen. |
+| Dienst und Webseite | Zehn Tests mit simulierten Anbietern. Die stumme Vorschau wurde für beide Figuren, drei Beispiele, die Richtungswechsel beim Übersetzen, alle lokalen Links und 157 WebP-Dateien geprüft. |
+
+**Offen bleibt der echte Start am Handgelenk.** Die Tests haben weder Mikrofon noch Spracherkennung, Wiedergabe oder Cloud-Anbieter gestartet. Die [Anleitung zu Lumi Live](LIVE.md#wenn-etwas-fehlt) erklärt, wie sich der letzte erreichte Schritt ablesen lässt.
+
+[CheckLiveControl.swift](../Tools/CheckLiveControl.swift) prüfte die originale iPhone-Sitzungslogik mit 13 Steuernachrichten. Die Geräteabhängigkeiten liefern nur vorgegebene Sprachkennungen. Das Programm bricht ab, sobald eine Spracherkennung, ein zweiter Übertragungskanal oder ein Cloud-Dienst geöffnet würde. Die Fälle umfassen fehlende Freigaben, fehlende Sprachen, Gesprächsstart, eine Abfrage während des Gesprächs, Verbindungsprüfung, Lücken in der Reihenfolge, Wiederholungen, Dolmetschermodus und verspätetes Auflegen.
+
+```sh
+mkdir -p .build
+swiftc -parse-as-library -swift-version 6 -O Phone/PhoneLive.swift \
+    Shared/BilingualTranscript.swift Shared/LiveLifetime.swift Shared/LiveProtocol.swift \
+    Shared/LocalLiveReply.swift Shared/Relay.swift Tools/CheckLiveControl.swift \
+    -o .build/CheckLiveControl
+.build/CheckLiveControl
+```
+
+### Bewegungsmessung
+
+<img src="Simulator/start-freude-11.png" width="154" alt="Vogel mit Herz auf der iPhone-Startseite"> <img src="Simulator/bauen-iphone-11.png" width="154" alt="Vogel mit vollständigem Federschopf beim Bauen"> <img src="Simulator/jubeln-iphone-11.png" width="154" alt="Eichhörnchen jubelt auf der Leitung"> <img src="Simulator/kopfueber-iphone-11.png" width="154" alt="Eichhörnchen hängt kopfüber an der durchgehenden Leitung">
+
+Die Galerie im iPhone-Simulator zeigte Bauen, Rechnen, die Rechenwiederholung, Jubeln und Kopfüber mit jeweils 17 ms im 95. Perzentil. Für jede Szene betrug der größte Abstand in dieser Reihenfolge 37, 33, 34, 30 und 33 ms. Diese Messung zählt verschiedene Zeichnungen ohne die Wartezeit vor „Noch mal“.
+
+Im iPhone-Simulator lief die [automatische Folge der acht Gefühle](ANIMATIONEN.md#bewegung-auf-dem-iphone-prüfen) ohne Bildschirmaufnahmen oder Bedienung während der Messung. Die Werte zählen SwiftUI-Aktualisierungen. Die kurzen Pausen zwischen den Gefühlen sind separat erfasst. Auf einem echten Gerät können Last, Temperatur und Bildwiederholrate andere Werte ergeben.
+
+| iPhone 18 Pro Max im Simulator | Aktualisierungen | Summe der Messspannen | 95. Perzentil je Gefühl | Maximum | Lücken über 55 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vogel nach Kaltstart | 1.542 | 25.567 ms | 17 ms | 18 ms | 0 |
+| Eichhörnchen nach Tierwechsel | 1.537 | 25.486 ms | 17 ms | 18 ms | 0 |
+| Vogel nach erneutem Tierwechsel | 1.532 | 25.471 ms | 17 ms | 61 ms | 1 |
+
+Beim Kaltstart lag die längste Pause in den ersten zwei Sekunden vor den Gefühlen bei 165 ms. In einem getrennten Lauf mit manuellen Eingaben und Bildschirmaufnahmen gab es bis zu 417 ms Abstand. Wie viel davon die Bedienwerkzeuge verursachten, ist offen. Die [Einzelmessungen](bewegung-11.csv) enthalten auch die kurzen Pausen und die längeren Wartezeiten vor dem Tierwechsel.
+
+<img src="Simulator/bauen-46-11.png" width="172" alt="Vogel baut ein Haus auf 46 mm"> <img src="Simulator/jubel-46-11.png" width="172" alt="Abschluss des Baumhauses"> <img src="Simulator/kopfueber-40-11.png" width="139" alt="Eichhörnchen kopfüber auf 40 mm"> <img src="Simulator/helm-40-11.png" width="139" alt="Eichhörnchen mit Helm im Finale">
+
+Im **46-mm-Simulator** liefen beim Vogel nacheinander Lesen, Überlegen, Rechnen, Bauen, Schreiben und Jubeln. Es wurden 81, 54, 72, 93, 84 und 45 Zeichnungen gezählt. Der größte Abstand in der gesamten Folge lag bei 51 ms. Die vier Schüttelszenen beim Eichhörnchen im **40-mm-Simulator** zeigten 575 verschiedene Bilder in 19.123 ms, ebenfalls mit höchstens 51 ms Abstand. Der Start erfolgte über das Beispiel, ohne den Bewegungssensor zu verwenden.
+
+Der Bildrandtest fand im ersten Export unter anderem einen angeschnittenen Federschopf beim Rechnen und fehlenden Platz für das Eichhörnchen beim Denken. Alle 1.920 neuen Tätigkeitszeichnungen haben freie Außenränder. Die 2.304 Schüttelbilder enthalten bereits eine bildfüllende Leitung. Die Mac-Prüfung dekodierte alle 4.224 Bilder. Die reine Dekodierung dauerte im optimierten Mac-Programm im Median 0,48 ms für die Grundbilder und 0,49 ms für die Zwischenbilder. Das 95. Perzentil lag bei 1,23 und 1,14 ms. Der größte einzelne Bildpuffer war 703.760 Byte groß.
+
 ## Build 10 auf dem Mac
 
 **Automatischer Dolmetscher und längere lokale Gespräche.** Die Anleitung steht unter [Zu zweit übersetzen](LIVE.md#zu-zweit-übersetzen) und [Länger aktiv](LIVE.md#länger-aktiv).

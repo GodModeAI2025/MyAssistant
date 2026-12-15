@@ -18,9 +18,11 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     private(set) var supportsLive = false
     private(set) var openAIEnabled = false
     private(set) var probeMessage: String?
+    private(set) var probeConfirmed = false
     private(set) var probing = false
     @ObservationIgnored private var probeID: UUID?
     @ObservationIgnored private var probeTimeout: Task<Void, Never>?
+    @ObservationIgnored private var probeChannel: LiveChannel?
     @ObservationIgnored private var directStatus: LiveReadiness?
     @ObservationIgnored var receiveLive: (@MainActor (LivePacket) -> Bool)?
     var availability: PhoneAvailability {
@@ -50,7 +52,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         if !connected { directStatus = nil }
         let status = WCSession.default.receivedApplicationContext
         let fresh = directStatus?.enabled ?? (status["enabled"] as? Bool)
-        if !connected || fresh != allowed { probeMessage = nil }
+        if !connected || fresh != allowed { probeMessage = nil; probeConfirmed = false }
         allowed = fresh
         phoneModelReady = directStatus?.model ?? (status["localChat"] as? Bool)
         supportsLive = (directStatus?.protocolVersion ?? (status["liveVersion"] as? Int)) == LiveProbe.version
@@ -61,6 +63,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
 
     func checkConnection() {
         guard !probing else { return }
+        probeConfirmed = false
         update()
         guard connected else {
             probeMessage = "Öffne Lumi auf deinem iPhone und prüfe erneut."
@@ -72,8 +75,8 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         probing = true
         probeMessage = nil
         probeTimeout = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(6)) } catch { return }
-            self?.finishProbe(probe, message: "Keine Antwort. Öffne Lumi auf beiden Geräten.")
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            self?.finishProbe(probe, message: "Keine Bestätigung. Öffne Lumi auf beiden Geräten.")
         }
         let sent = ContinuousClock.now
         WCSession.default.sendMessageData(data) { @Sendable [weak self] data in
@@ -87,9 +90,22 @@ final class WatchRelay: NSObject, WCSessionDelegate {
                 }
                 self.directStatus = status
                 self.update()
-                let result = !self.connected ? "Verbindung unterbrochen." :
-                    "iPhone erreicht · \(ms) ms" + (status.enabled ? "" : " · Freigabe aus")
-                self.finishProbe(probe, message: result)
+                guard self.connected else {
+                    self.finishProbe(probe, message: "iPhone nicht mehr erreichbar.")
+                    return
+                }
+                let pipe = LiveChannel(id: probe.checkID, route: .local, localReply: { [weak self] response in
+                    guard let self, self.probeID == probe.checkID else { return }
+                    self.probeConfirmed = response.event == .ready
+                    let message = self.probeConfirmed
+                        ? "iPhone erreicht · \(ms) ms\nLive-Rückweg bestätigt" + (status.enabled ? "" : " · Freigabe aus")
+                        : "iPhone erreicht. Live konnte nicht bestätigt werden."
+                    self.finishProbe(probe, message: message)
+                }) { [weak self] problem in
+                    self?.finishProbe(probe, message: "Live-Rückweg · " + problem)
+                }
+                self.probeChannel = pipe
+                pipe.post(.check)
             }
         } errorHandler: { @Sendable [weak self] _ in
             Task { @MainActor in
@@ -103,6 +119,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         probeTimeout?.cancel()
         probeTimeout = nil
         probeID = nil
+        probeChannel = nil
         probing = false
         probeMessage = message
     }
@@ -193,6 +210,10 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data) {
+        if let stop = try? Wire.unpack(LocalLiveStop.self, data) {
+            Task { @MainActor in studio?.call.stopFromPhone(stop) }
+            return
+        }
         guard let part = try? Wire.unpack(RelayReply.self, data), part.problem == nil,
               !part.text.isEmpty, part.text.count <= 600 else { return }
         Task { @MainActor in

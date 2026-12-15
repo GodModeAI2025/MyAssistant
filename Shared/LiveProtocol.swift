@@ -3,7 +3,10 @@ import Foundation
 /// Round trip for the setup screen. No session, permission request, tokens or
 /// user content. The distinct key cannot match a relay request or cancellation.
 struct LiveProbe: Codable, Sendable {
-    static let version = 2
+    static let version = 3
+    static var installedBuild: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "–"
+    }
     let checkID: UUID
     let protocolVersion: Int
 
@@ -42,7 +45,7 @@ struct LiveReadiness: Codable, Sendable {
 /// interruption, independently for input and for generated responses.
 struct LivePacket: Codable, Sendable {
     enum Event: String, Codable, Sendable {
-        case local, interpret, openAI, input, commit, discard, interrupt, played, ping, close
+        case check, local, interpret, openAI, input, commit, discard, interrupt, played, ping, close
         case ready, partial, recognized, interpreted, empty, onset, waiting, response, caption, output, finished, problem
     }
 
@@ -81,6 +84,7 @@ struct LivePacket: Codable, Sendable {
         if event != .interpreted && pair != nil { return false }
         if event != .input && event != .output && payload != nil { return false }
         switch event {
+        case .check: return sequence == 0 && turn == nil && text.isEmpty
         case .interpret: return turn == nil && BilingualTranscript.otherLocales.contains(text)
         case .interpreted: return turn != nil && text.isEmpty && pair?.valid == true
         case .local: return turn == nil && Self.languages.contains(text)
@@ -123,7 +127,7 @@ enum LiveRoute: Sendable {
 
     func allows(_ packet: LivePacket) -> Bool {
         switch packet.event {
-        case .local, .interpret, .partial, .recognized, .interpreted, .commit, .empty: return self == .local
+        case .check, .local, .interpret, .partial, .recognized, .interpreted, .commit, .empty: return self == .local
         case .openAI, .onset, .waiting, .response, .caption, .output, .finished, .played,
              .interrupt: return self == .openAI
         default: return true

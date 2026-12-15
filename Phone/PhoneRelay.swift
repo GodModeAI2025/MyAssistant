@@ -31,10 +31,13 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "relay.enabled")
             if !enabled {
-                live.close("Die Watch-Verbindung wurde ausgeschaltet.")
+                stopLive(.disabled)
                 cancel()
                 finishDraft(.failure(CancellationError()))
                 cancelModelTransfer()
+            } else if live.route == nil {
+                // Clear any status belonging to a previously disabled session.
+                live.close()
             }
             publishAvailability()
         }
@@ -67,11 +70,25 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         publishAvailability()
     }
 
+    func stopLive(_ reason: LocalLiveStop.Reason) {
+        guard live.route != nil else { live.close(); return }
+        let id = live.localID
+        live.close(reason.message)
+        // Optional fast stop. When the reverse direction is unavailable the
+        // next Watch message, including the idle heartbeat, is still rejected.
+        guard let id, WCSession.default.activationState == .activated, WCSession.default.isReachable,
+              let data = try? Wire.pack(LocalLiveStop(stoppedLocalID: id, reason: reason)) else { return }
+        WCSession.default.sendMessageData(data, replyHandler: nil, errorHandler: nil)
+    }
+
     private func refresh() {
         let session = WCSession.default
         connected = session.activationState == .activated && session.isWatchAppInstalled && session.isReachable
-        if !connected { live.close() }
+        // A Watch-initiated local request still has its reply path while
+        // isReachable is temporarily false on this side of the connection.
+        if !connected, live.route == .openAI { live.close() }
         if session.activationState == .activated {
+            if !session.isPaired || !session.isWatchAppInstalled { live.close() }
             watchModel = session.receivedApplicationContext["watchModel"] as? String ?? ""
             if sendingModel == nil {
                 sendingModel = session.outstandingFileTransfers.first {
@@ -292,9 +309,8 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         if let packet = try? Wire.unpack(LivePacket.self, data) {
             guard packet.valid, !packet.addressedToWatch else { channel.send(Data()); return }
             DispatchQueue.main.async {
-                guard self.live.accepts(packet) else { channel.send(Data([0])); return }
-                self.live.receive(packet, enabled: self.enabled, allowOpenAI: self.liveAccess, device: self.device)
-                channel.send(Data([1]))
+                self.live.receive(packet, enabled: self.enabled, allowOpenAI: self.liveAccess,
+                                  device: self.device, reply: channel.send)
             }
             return
         }

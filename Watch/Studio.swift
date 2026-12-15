@@ -42,7 +42,7 @@ final class Studio {
     var audible: Bool {
         didSet {
             UserDefaults.standard.set(audible, forKey: "audible")
-            if !audible, call.active { call.end("Live ist beendet. Der Ton ist aus.") }
+            if !audible, call.active { call.finish("Live ist beendet. Der Ton ist aus.") }
         }
     }
     var reactToMotion: Bool {
@@ -82,10 +82,12 @@ final class Studio {
         visibility = value
         if !foreground {
             pause()
-            if sheet == .live { conversation.suspend() }
+            if sheet == .live, value == .background || !conversation.awaitingPermission {
+                conversation.suspend()
+            }
             if sheet == .voice, call.active, !call.canContinue(in: value),
                value == .background || call.phase != .permission {
-                call.end(value == .background ? "Lumi wurde verlassen. Mikrofon aus." :
+                call.finish(value == .background ? "Lumi wurde verlassen. Mikrofon aus." :
                     "Arm gesenkt. Mikrofon aus. Mit „Länger aktiv“ bleibt ein lokales Gespräch offen.")
             }
         } else {
@@ -94,8 +96,11 @@ final class Studio {
         adjustSensor()
     }
 
-    func chat(language: TravelLanguage? = nil, cloud: Bool = false) {
+    var showSentenceNotice = false
+
+    func chat(language: TravelLanguage? = nil, cloud: Bool = false, sentenceMode: Bool = false) {
         pause()
+        showSentenceNotice = sentenceMode
         conversation.begin(language, cloud: cloud)
         sheet = .live
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-enum Companion: String, CaseIterable, Identifiable, Codable {
+enum Companion: String, CaseIterable, Identifiable, Codable, Sendable {
     case bird, squirrel
     var id: String { rawValue }
     var name: String { self == .bird ? "Vogel" : "Eichhörnchen" }
@@ -11,7 +11,7 @@ enum Example: String, Identifiable, CaseIterable {
     var id: String { rawValue }
 }
 
-enum Pose: String, Equatable {
+enum Pose: String, Equatable, Sendable {
     case idle, listen, speak, think, read, count, build, write, joy, shake
     var hasFrames: Bool {
         switch self {
