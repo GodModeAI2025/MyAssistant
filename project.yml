@@ -1,0 +1,158 @@
+name: Lumi
+packages:
+  NobodyWho:
+    path: Vendor/NobodyWho
+options:
+  developmentLanguage: de
+  deploymentTarget:
+    watchOS: "26.0"
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "0.3.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "4"
+    GENERATE_INFOPLIST_FILE: YES
+    SUPPORTS_MACCATALYST: NO
+targets:
+  LumiPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+      - path: Shared
+      - path: Watch/Avatar.swift
+      - path: Watch/Expression.swift
+      - path: Core
+      - path: Resources/WatchModel
+        type: folder
+        buildPhase: resources
+      - path: Resources/Characters
+        type: folder
+        buildPhase: resources
+      - path: Resources/Shake
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Lumi
+        embed: true
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.studio
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    info:
+      path: Config/Phone.plist
+      properties:
+        CFBundleDevelopmentRegion: de
+        CFBundleDisplayName: Lumi
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSpeechRecognitionUsageDescription: Lumi erkennt kurze Sprachbeiträge von deiner Apple Watch lokal auf diesem iPhone.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  Lumi:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Core
+      - path: Shared
+      - path: Watch
+      # Only the iPhone app carries the GGUF. The watch receives verified data once.
+      - path: Resources/WatchModel/NOTICE.txt
+        buildPhase: resources
+      - path: Resources/WatchModel/LFM-1.0.txt
+        buildPhase: resources
+      - path: Resources/WatchModel/NobodyWho-EUPL-1.2.txt
+        buildPhase: resources
+      - path: Resources/Audio
+        type: folder
+        buildPhase: resources
+      - path: Resources/Characters
+        type: folder
+        buildPhase: resources
+      - path: Resources/Shake
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: NobodyWho
+      - target: LumiWidget
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.studio.watchkitapp
+        "OTHER_LDFLAGS[sdk=watchos*][arch=arm64]": '$(inherited) "$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64/$(LUMI_NATIVE_LIB)"'
+        "OTHER_LDFLAGS[sdk=watchsimulator*][arch=arm64]": '$(inherited) "$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64-simulator/$(LUMI_NATIVE_LIB)"'
+        DEAD_CODE_STRIPPING: YES
+        "EXCLUDED_ARCHS[sdk=watchsimulator*]": x86_64
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+      configs:
+        # Debug symbols keep references to uncalled Rust code. Use the complete
+        # mapped archive there and the text-only link input when optimized.
+        Debug:
+          LUMI_NATIVE_LIB: libnobodywho_mapped.a
+        Release:
+          LUMI_NATIVE_LIB: libnobodywho_text.a
+    info:
+      path: Config/Lumi.plist
+      properties:
+        CFBundleDevelopmentRegion: de
+        CFBundleDisplayName: Lumi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        WKRunsIndependentlyOfCompanionApp: true
+        WKCompanionAppBundleIdentifier: de.lumi.studio
+        NSMicrophoneUsageDescription: Für einen gesprochenen Beitrag nimmt Lumi nach deinem Tippen kurz auf und übergibt den Ton zur lokalen Spracherkennung an dein gekoppeltes iPhone.
+        NSMotionUsageDescription: Auf Wunsch reagiert Lumi auf kräftiges Schütteln, solange diese Ansicht geöffnet ist.
+        CFBundleURLTypes:
+          - CFBundleURLName: de.lumi.studio.talk
+            CFBundleURLSchemes: [lumi]
+  LumiWidget:
+    type: app-extension
+    platform: watchOS
+    sources: [Widget]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.studio.watchkitapp.lumiwidgets
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+    info:
+      path: Config/Widget.plist
+      properties:
+        CFBundleDisplayName: Lumi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  LumiPhone:
+    build:
+      targets:
+        LumiPhone: all
+    run:
+      config: Debug
+  Lumi:
+    build:
+      targets:
+        Lumi: all
+    run:
+      config: Debug
+
+  LumiRelease:
+    build:
+      targets:
+        Lumi: all
+    run:
+      config: Release

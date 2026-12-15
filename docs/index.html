@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcf7ed">
+  <meta name="description" content="Lumi ist ein animierter Begleiter für Apple Watch und iPhone. Entdecke Vogel und Eichhörnchen, probiere Reisesätze und lerne die lokale KI kennen.">
+  <title>Lumi – Mein Uhrenbegleiter</title>
+  <link rel="canonical" href="https://godmodeai2025.github.io/MyAssistant/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Lumi – Kleine Fragen. Große Augen.">
+  <meta property="og:description" content="Ein Vogel oder ein Eichhörnchen für deine Apple Watch. Probiere einen Reisedialog, eine Packliste oder eine kleine Rechnung aus.">
+  <meta property="og:url" content="https://godmodeai2025.github.io/MyAssistant/">
+  <meta property="og:image" content="https://godmodeai2025.github.io/MyAssistant/media/lumi-icon.png">
+  <meta property="og:image:alt" content="Das App-Symbol von Lumi">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="1024">
+  <link rel="icon" href="mark.svg">
+  <link rel="apple-touch-icon" href="media/lumi-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="lumi.js"></script>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+  <svg width="0" height="0" class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="star" viewBox="0 0 48 48"><path d="M24 0Q27 21 48 24 27 27 24 48 21 27 0 24 21 21 24 0Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></symbol>
+    <symbol id="translate" viewBox="0 0 24 24"><path d="M3 5h12M9 2v3m4 0C11 12 7 15 3 17m3-9c1 3 4 6 6 7m0 6 4.5-12 5 12m-8-4h6"/></symbol>
+    <symbol id="cards" viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="replay" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5"/></symbol>
+  </svg>
+  <header id="oben" class="wrap">
+    <a class="logo" href="#oben" aria-label="Lumi Startseite"><img src="mark.svg" alt="" width="43" height="43">Lumi</a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#probieren">Ausprobieren</a>
+      <a class="nav-info" href="#fragen">Fragen</a>
+      <a class="github" href="https://github.com/GodModeAI2025/MyAssistant">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
+    </nav>
+  </header>
+  <main id="inhalt">
+    <div class="wrap hero">
+      <div class="intro">
+        <p class="eyebrow"><span class="dot"></span> Für Apple Watch &amp; iPhone</p>
+        <h1>Kleine Fragen.<br><em>Große Augen.</em></h1>
+        <p class="lead">Ich bin Lumi. Ich sitze auf deiner Uhr, rechne mit dir, übersetze auf Reisen und behalte deine Packliste im Blick.</p>
+        <div class="ctas">
+          <a class="primary" href="#probieren">Lumi ausprobieren <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="secondary" href="#beta">Zur privaten Beta</a>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="halo" aria-hidden="true"></div>
+        <svg class="shine big" aria-hidden="true"><use href="#star"/></svg>
+        <svg class="shine small" aria-hidden="true"><use href="#star"/></svg>
+        <svg class="shine tiny" aria-hidden="true"><use href="#star"/></svg>
+        <div class="watch">
+          <div class="strap" aria-hidden="true"></div><div class="crown" aria-hidden="true"></div>
+          <div class="side" aria-hidden="true"></div>
+          <div class="metal">
+            <div class="glass">
+              <span class="status"><b id="pose" aria-live="polite">Lumi</b><time id="clock" aria-hidden="true">10:09</time></span>
+              <svg class="wire" viewBox="0 0 350 22" preserveAspectRatio="none" aria-hidden="true"><path d="M-5 3 Q175 25 355 3"/></svg>
+              <button type="button" id="greet" aria-label="Nächste Bewegung des Vogels zeigen">
+                <span class="pet" aria-hidden="true">
+                  <img id="tail" hidden alt="" width="352" height="352">
+                  <img id="body" src="media/bird/body.webp" alt="" fetchpriority="high" width="352" height="352">
+                  <img id="face" src="media/bird/kind.webp" alt="" fetchpriority="high" width="352" height="352">
+                  <img id="jump" hidden alt="" width="352" height="352">
+                </span>
+              </button>
+              <div class="dock">
+                <a href="#probieren" data-preview="travel" aria-label="Übersetzungsbeispiel zeigen"><svg aria-hidden="true"><use href="#translate"/></svg></a>
+                <a href="#probieren" data-preview="math" aria-label="Beispielgespräch zum Rechnen zeigen"><svg aria-hidden="true"><use href="#mic"/></svg></a>
+                <a href="#probieren" data-preview="pack" aria-label="Packlistenbeispiel zeigen"><svg aria-hidden="true"><use href="#cards"/></svg></a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pick" role="group" aria-label="Figur auswählen">
+          <button type="button" data-animal="bird" aria-pressed="true">Vogel</button>
+          <button type="button" data-animal="squirrel" aria-pressed="false">Eichhörnchen</button>
+        </div>
+        <p class="hint">Tipp mich an<svg viewBox="0 0 56 48" aria-hidden="true"><path d="M3 42Q3 7 50 9M41 2l10 7-11 8"/></svg></p>
+      </div>
+    </div>
+
+    <section id="probieren" class="play">
+      <div class="wrap play-inner">
+        <div class="play-copy">
+          <p class="eyebrow">Interaktive Vorschau</p>
+          <h2>Was machen<br>wir heute?</h2>
+          <p id="demo-hint">Wähle ein Beispiel. Die Vorschau spielt vorbereitete Dialoge ab und braucht kein Mikrofon.</p>
+          <div class="choices" role="group" aria-label="Beispiel wählen" aria-describedby="demo-hint">
+            <button type="button" data-case="travel" aria-pressed="true">Übersetzen</button>
+            <button type="button" data-case="pack" aria-pressed="false">Packen</button>
+            <button type="button" data-case="math" aria-pressed="false">Rechnen</button>
+          </div>
+        </div>
+        <div class="demo">
+          <div class="illustration">
+            <img id="act" src="media/bird/read8.webp" alt="Lumi liest" width="352" height="352">
+          </div>
+          <div class="lines" aria-live="polite" aria-atomic="true">
+            <p class="request" id="question">Fährt dieser Zug nach London?</p>
+            <p class="reply" id="answer" lang="en">Does this train go to London?</p>
+          </div>
+          <button type="button" class="advance" id="next"><span>Antwort übersetzen</span><svg aria-hidden="true"><use href="#arrow" id="next-symbol"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="wrap faq" id="fragen">
+      <div><p class="eyebrow">Häufige Fragen</p><h2>Gut zu wissen.</h2>
+        <img class="reader" src="media/squirrel/read8.webp" alt="Ein Eichhörnchen mit runder Brille und Buch" loading="lazy" width="352" height="352">
+      </div>
+      <div class="answers">
+        <details open><summary>Was kann die Uhr allein?</summary><p>Einfache Rechnungen, deine Packliste und 31 Reisesätze je Sprachpaar funktionieren direkt auf der Uhr. Auf neueren Uhren beantwortet nach einmaliger Einrichtung auch ein kleines Sprachmodell mit NobodyWho kurze Textfragen offline. Die KI ist experimentell und kann sich irren, besonders bei Fakten und Rückfragen.</p></details>
+        <details><summary>Wie kommt die KI auf die Watch?</summary><p>In der iPhone-App ist das Modell bereits enthalten. Schalte in Lumi die Watch-Verbindung ein und wähle „Auf Watch installieren“. Die Uhr prüft die 219 MB große Datei vor dem ersten Einsatz. Alternativ kannst du sie auf der Watch unter „KI-Modell“ über WLAN direkt von Hugging Face laden.</p></details>
+        <details><summary>Wofür brauche ich das iPhone?</summary><p>Das gekoppelte iPhone erkennt gesprochene Beiträge. Mit den passenden Sprachpaketen übersetzt es auch freie Sätze zwischen Deutsch und Englisch oder Spanisch.</p><p>Für ausführlichere Antworten kannst du unter „KI-Modell“ die Option „Automatisch“ wählen. Ist das freigegebene iPhone erreichbar und Apple Intelligence bereit, beantwortet es die erste freie Frage lokal. Sonst übernimmt die Uhr. Für den Rest des Gesprächs bleibt das Gerät gleich.</p></details>
+        <details id="datenschutz"><summary>Wo bleiben meine Daten?</summary><p>Packliste und gespeicherte Sprachkarten bleiben auf der Uhr. Kurze Sprachaufnahmen gehen zur Erkennung an das gekoppelte iPhone. Beim Schließen der Gesprächsansicht wird der Verlauf verworfen. Ein externer Textdienst lässt sich gesondert einrichten und ist zunächst ausgeschaltet.</p><p>Beim optionalen Direktdownload der KI sieht Hugging Face deine IP-Adresse. Es werden keine Gesprächsinhalte übertragen. Du kannst stattdessen die mitgelieferte Datei vom iPhone übernehmen.</p><p>Diese Vorschau enthält keine Analysewerkzeuge, greift nicht aufs Mikrofon zu und lädt ihre Dateien von GitHub Pages. Für den Betrieb der Seite gilt die <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p></details>
+        <details><summary>Welche Geräte werden unterstützt?</summary><p>Du brauchst ein iPhone mit iOS 26 und eine Apple Watch mit watchOS 26 oder jeweils neuer. Das Sprachmodell auf der Uhr setzt die Architektur arm64 voraus, etwa bei der Series 9 oder Ultra 2. Auf älteren Uhren kannst du für freie Fragen ein geeignetes iPhone auswählen. Die Tests auf echten Uhren stehen noch aus.</p></details>
+        <details id="beta"><summary>Wie komme ich zur privaten Beta?</summary><p>Die Beta steht nur persönlich eingeladenen Testern zur Verfügung. Öffne deine Einladung auf dem gekoppelten iPhone und folge den Schritten in <a href="https://testflight.apple.com/">TestFlight</a>. Einen öffentlichen Einladungslink gibt es nicht.</p><p>Du entwickelst selbst? Die <a href="https://github.com/GodModeAI2025/MyAssistant#readme">Anleitung auf GitHub</a> erklärt den lokalen Build.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="logo" href="#oben"><img src="mark.svg" alt="" width="34" height="34">Lumi</a>
+      <div><a href="#datenschutz">Datenschutz</a><a href="https://github.com/GodModeAI2025/MyAssistant/issues">Feedback auf GitHub</a></div>
+    </div>
+  </footer>
+</body>
+</html>

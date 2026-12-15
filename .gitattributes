@@ -1,0 +1,10 @@
+# Preserve upstream notices and the signed-off checksums of the generated FFI.
+Resources/WatchModel/LFM-1.0.txt -text -whitespace
+Resources/WatchModel/NobodyWho-EUPL-1.2.txt -text
+Vendor/NobodyWho/LICENSE -text
+Vendor/NobodyWho/NobodyWhoNative.xcframework/** -text -whitespace
+Vendor/NobodyWho/generated/nobodywho.swift text eol=lf linguist-generated=true
+*.png binary
+*.webp binary
+*.jpg binary
+*.mp3 binary

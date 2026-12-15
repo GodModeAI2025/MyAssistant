@@ -1,0 +1,133 @@
+# Lumi für Apple Watch und iPhone
+
+[Interaktive Vorschau](https://godmodeai2025.github.io/MyAssistant/) · [Mac-Tests und Gerätecheck](Documentation/TESTS.md) · [Animationen](Documentation/ANIMATIONEN.md) · [Optionaler Textdienst](Service/README.md)
+
+<img src="Resources/Characters/bird/build9.png" width="145" alt="Lumi baut ein Haus"> <img src="Resources/Characters/squirrel/read8.png" width="145" alt="Das Eichhörnchen liest"> <img src="Resources/Characters/bird/count8.png" width="145" alt="Der Vogel rechnet"> <img src="Resources/Characters/squirrel/write8.png" width="145" alt="Das Eichhörnchen schreibt">
+
+**Lumi 0.3.0** sitzt als Vogel oder Eichhörnchen auf der Uhr. Rechnen, Packliste, Animationen und ein kleines Reisesatzbuch laufen lokal. Für freie Textfragen auf einer arm64-Watch führt NobodyWho 7.0.0 das Modell LFM2.5-350M auf der Uhr aus. Diese Funktion ist experimentell. Das iPhone liefert die Modelldatei bei der Einrichtung.
+
+## Privat mit TestFlight starten
+
+1. Öffne deine persönliche Einladung in [TestFlight](https://testflight.apple.com/) auf dem gekoppelten iPhone. Installiere Lumi und prüfe in der Watch-App auf dem iPhone, ob Lumi auch auf der Uhr installiert ist. Es gibt keinen öffentlichen Beta-Link.
+2. Du brauchst mindestens iOS 26 und watchOS 26. Der Build enthält **arm64 und arm64_32**. Das lokale Sprachmodell läuft nur auf arm64, beispielsweise auf der Series 9 oder Ultra 2. Auf arm64_32 bleiben die lokalen Befehle und Reisesätze verfügbar. Für freie Fragen kannst du ein unterstütztes iPhone mit aktivierter Apple Intelligence wählen. Siehe [Apples Erläuterung zur Architektur](https://developer.apple.com/videos/play/wwdc2025/334/?time=955).
+3. Für einen lautlosen Einstieg öffne zuerst oben links **Lumi** und schalte **Ton** aus. Unter **KI-Modell** ist die Apple Watch voreingestellt. Für die ersten Textversuche benötigst du weder Mikrofonfreigabe noch ein Dienstkonto.
+
+## Watch-KI einmal einrichten
+
+Das iPhone enthält die 219 MB große Modelldatei bereits. Auf der Uhr brauchst du hierfür entsprechend freien Speicher.
+
+1. Öffne Lumi auf beiden Geräten. Aktiviere auf dem iPhone die **Watch-Verbindung** und tippe auf **Auf Watch installieren**. Alternativ kannst du die Übertragung auf der Watch unter **Lumi → KI-Modell → Vom iPhone laden** anfordern.
+2. Lass die Geräte beieinander. Die Übertragung kann im Hintergrund weiterlaufen. Die Uhr prüft die Dateigröße und SHA-256-Prüfsumme, bevor sie das Modell freigibt. Nur eine vollständige, geprüfte Datei wird verwendet.
+3. Sobald die Watch **LFM2.5 bereit** anzeigt, lassen sich freie Textfragen auf der Uhr auch ohne iPhone stellen. Die Verbindung auf dem iPhone kannst du dafür wieder ausschalten.
+
+**Alternativer Direktdownload** unter **Lumi → KI-Modell → Über WLAN laden**. Bestätige den Download von Hugging Face und lasse Lumi geöffnet. Der Download stellt eine Verbindung zum Modellhost her, übermittelt aber keine Gesprächsinhalte. Der Simulator benötigt diesen Weg, weil er [Dateiübertragungen mit WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession/transferfile%28_%3Ametadata%3A%29) nicht unterstützt.
+
+## Erste lokale Antwort
+
+**Auf der Watch** öffnest du mit der mittleren Taste das Gespräch. Wähle die Tastatur, dann **Drei Farben → Fragen**. Alternativ gib „Was ist die Hauptstadt von Frankreich?“ ein. **Ganz lesen** zeigt den vollständigen Entwurf. Prüfe bei Bedarf durch Scrollen die Quelle **Watch · LFM2.5**. Mit **Rechnen → Fragen** sollte Lumi sofort 12 für 15 Prozent von 80 anzeigen. Die Quelle **Watch** kennzeichnet die eingebauten Rechenregeln.
+
+**Mit dem iPhone als Tastatur** lässt du die Uhr auf der wachen Lumi-Startseite. Aktiviere auf dem iPhone **Watch-Verbindung** und wähle **Frage an die Watch → An die Watch senden**. Auf der Uhr bestätigst du den Entwurf mit **Watch fragen** oder verwirfst ihn. Die Antwort bleibt auf der Uhr. Für dieses Gespräch ist das Watch-Modell aktiv, deine bisherige Modellauswahl bleibt gespeichert.
+
+**Im iPhone-Chat** öffnest du **Schreiben & übersetzen**. Dieses Gespräch bleibt auf dem iPhone. Die beiden Chats haben getrennte Verläufe. Packliste und gespeicherte Karten verwaltest du auf der Uhr.
+
+## Welches Gerät soll antworten?
+
+Unter **Lumi → KI-Modell** gibt es drei Einstellungen für freie Fragen. Die Figur bewegt sich immer auf der Watch. Rechnen, Packliste und bekannte Reisesätze verarbeitet die Uhr sofort selbst.
+
+- **Apple Watch** ist voreingestellt. Auf unterstützten Uhren arbeitet LFM2.5 lokal. Gut für kurze Textfragen ohne iPhone. Prüfe wichtige Fakten.
+- **Automatisch** nutzt für freie Fragen das lokale Modell des iPhones, wenn die Watch-Verbindung eingeschaltet, das iPhone erreichbar und Apple Intelligence bereit ist. Ansonsten bleibt die Anfrage auf der Uhr. Das Gerät wird bei der ersten freien Frage festgelegt. Auch wenn die Verbindung danach wechselt, bleibt der Verlauf auf dem gewählten Gerät. Über **… → Neu beginnen** lässt sich die Wahl erneut treffen.
+- **iPhone** wählt Apple Intelligence direkt. Das eignet sich für längere Antworten und Rückfragen. Bei unterbrochener Verbindung zeigt die Uhr einen Hinweis. Du entscheidest, ob du die letzte Frage auf der Uhr erneut stellen möchtest.
+
+Die drei Einstellungen verwenden keine Cloud. Für gesprochene Eingaben nutzt Lumi die lokale Spracherkennung des iPhones. Text funktioniert auf einer eingerichteten Uhr auch ohne iPhone.
+
+**Für die Animationen** wählst du auf der Watch unter **Lumi → Begleitung** die Figur und öffnest **Lumi → Animationen**. Auf dem iPhone wählst du die Figur separat und öffnest **Alle Animationen**. Vogel und Eichhörnchen beherrschen je neun Tätigkeiten, acht Gefühle mit jeweils drei Varianten und vier Schüttelreaktionen. Die Galerie ist stumm. Kräftige Bewegungen lösen nur bei aktivierter Option **Schütteln erkennen** auf der wachen Startseite eine Reaktion aus.
+
+## Was auf welchem Gerät passiert
+
+| Funktion | Verarbeitung |
+| --- | --- |
+| Figuren, Gesten und Schüttelreaktionen | Lokale Animation auf beiden Geräten, Bewegungssensor auf der Watch |
+| Rechnen, Uhrzeit und Datum | Regelbasiert auf beiden Geräten |
+| Packliste und gespeicherte Sprachkarten | Auf der Watch |
+| 31 Reisesätze pro Sprachpaar in beiden Richtungen | Auf beiden Geräten für Deutsch mit Englisch oder Spanisch |
+| Lokales Vorlesen | Installierte Systemstimmen auf der Watch |
+| Eigene Sprachaufnahme | Kurzer Beitrag auf der Watch, lokale Transkription auf dem gekoppelten iPhone |
+| Freie Übersetzung | Apple Translation mit installierten Sprachpaketen auf dem iPhone |
+| Offene Fragen auf der Watch | Auf arm64 standardmäßig NobodyWho mit LFM2.5, auf Wunsch Apple Foundation Models auf dem iPhone |
+| Offene Fragen im iPhone-Chat | Apple Foundation Models auf einem unterstützten iPhone mit aktivierter Apple Intelligence |
+| Optionales Claude-Gespräch | Separat gewählter Textdienst über das iPhone. Standardmäßig aus |
+
+Die Systemeingabe der Uhr ist unabhängig vom Aufnahmeweg der App. Die Verfügbarkeit von Tastatur und Diktat hängt vom Gerätesystem ab. Für gesprochene Beiträge über den Aufnahmebutton von Lumi muss das iPhone erreichbar und die lokale Spracherkennung freigegeben sein. Die iPhone-App zeigt die verfügbaren Sprachen an.
+
+## Bedienung auf der Uhr
+
+Die drei Tasten auf der Startseite öffnen links Übersetzungen und Satzbuch, in der Mitte das Gespräch und rechts Sprachkarten und Packliste. Die drei Komplikationen öffnen dieselben Bereiche. Beim Öffnen startet keine Aufnahme. Ist die Spracherkennung noch nicht bereit, liegt im Gespräch die Tastatur in der Mitte. Das durchgestrichene Mikrofon zeigt die Einrichtungsschritte. Über **Lumi → Stimmen** lassen sich Stimme je Sprache, Sprechtempo und die erwartete Pause am Satzende ändern.
+
+## Beispiele zum Eingeben
+
+- „Hey Lumi, wer bist du?“ oder „Wie geht’s dir?“ Vogel und Eichhörnchen antworten unterschiedlich.
+- „Setz Pass und Ladekabel auf meine Packliste für London.“ Danach „Und den Adapter.“ und „Was fehlt noch?“
+- „Ich habe den Pass eingepackt.“ Die Watch setzt den passenden Haken.
+- „Was ist 15 Prozent von 80?“ Danach „Und mal 3?“
+- „Schau mal wütend“, „Zeig mir Freude“, „Zeig mir Bauen“ oder „Zeig mir Kopfüber“. Die Figur spielt die Szene ohne Modellanfrage.
+- Im Dolmetschmodus „Fährt dieser Zug nach London?“ und in der Gegenrichtung „Yes, but you'll need to change at Reading.“
+
+## Wie ein Dialog abläuft
+
+**Jetzt sprechen** startet eine einzelne Aufnahme. Sie endet bei erkannter Pause, per Haken oder nach spätestens 13 Sekunden. Die Pause ist auf 0,48, 0,68 oder 1,1 Sekunden einstellbar. Ohne erkannte Stimme endet die Aufnahme nach rund 5,5 Sekunden. Die mittlere Taste unterbricht das Vorlesen für die nächste Eingabe.
+
+**Dialog starten** erlaubt im lokalen Modus bis zu vier aufeinanderfolgende Beiträge. Nach der Sprachausgabe öffnet die Uhr das Mikrofon erneut, bis die Stopptaste, ein erkannter Stoppbefehl, eine Unterbrechung oder das Ende der Folge den Dialog beendet. Beim Dolmetschen wechselt die Richtung nach der Antwort. Vor Beginn müssen alle Beteiligten einverstanden sein. Gleichzeitiges Sprechen und Aufnehmen ist nicht implementiert.
+
+**Übersetzen** funktioniert unabhängig vom Chat. Bei Texteingaben kann Lumi die Sprache automatisch bestimmen. Bei Unsicherheit fragt die Uhr nach. Für Audio gilt die vor der Aufnahme angezeigte Richtung. Im Übersetzungsmodus werden keine Packbefehle ausgeführt. Eine Antwort lässt sich über die drei Punkte als Sprachkarte sichern.
+
+**Reaktionszeit** ist im Gespräch unter **… → Antwortzeit** einsehbar. Das iPhone kann bei lokal generierten Antworten den stabilen ersten Satz vorab übergeben. Erreicht er die Watch rechtzeitig, kann die Sprachausgabe vor der vollständigen Antwort beginnen. Das erste Wortsignal der Sprachsynthese ist ein technischer Näherungswert für den Stimmeinsatz. Es misst keine akustische Ausgabe. Es liegen keine Messwerte vom Handgelenk vor.
+
+## Daten und Grenzen
+
+- Die Watch öffnet die installierte Modelldatei erst bei einer freien Frage. Die CPU verarbeitet bis zu zwei frühere Frage-Antwort-Paare innerhalb von 512 Kontexttokens. Die Eingabe ist auf 300 Tokens begrenzt, die Ausgabe auf 72 Generierungsschritte. Nach 45 Sekunden bricht die App ab. Nach 35 Sekunden Leerlauf gibt sie das Modell frei. Das sind konfigurierte Grenzen, keine gemessenen Antwortzeiten.
+- LFM2.5 ist ein sehr kleines Modell. Gerade auf Deutsch können Antworten falsch oder unverständlich sein. Ein bewusster Modellwechsel löscht den Gesprächsverlauf. Über **… → Antwortzeit** kannst du die Zeit bis zum ersten Text ablesen.
+- Temporäre Aufnahmen werden im regulären Ablauf nach der Übergabe auf der Watch und nach der Erkennung auf dem iPhone gelöscht. Die App stellt fehlgeschlagene Sprachbeiträge nicht in eine Warteschlange.
+- Beim Schließen der Gesprächsansicht verwirft die Watch den Verlauf. Packliste, explizit gespeicherte Sprachkarten und Einstellungen bleiben lokal erhalten. Beim Absenken werden Gesprächsinhalte verborgen und laufende Beiträge angehalten oder abgebrochen.
+- Die iPhone-Verbindung, lokale Spracherkennung, Sprachpakete und Modellverfügbarkeit sind getrennte Voraussetzungen. Eine fehlende Funktion aktiviert keine Cloud.
+- Für Claude gibt es eine [separate Dienstanleitung](Service/README.md). Ein eigener HTTPS-Dienst, ein Geräte-Token, die Freigabe am iPhone und die ausdrückliche Auswahl auf der Watch sind erforderlich. Übergeben werden der aktuelle Chattext und bis zu vier frühere Fragen an das Modell mit den zugehörigen Antworten. Lokale Listenbefehle und Übersetzungen werden nicht als Modellverlauf angehängt.
+- Die mitgelieferten Hörbeispiele bleiben unter **Lumi → Beispiele**. Sie sind von den frei eingegebenen Beiträgen getrennt. Antwortqualität und Speicherbedarf auf der echten Uhr, die Spracherkennung und der Klang sind noch offen. Die [Testnotizen](Documentation/TESTS.md) dokumentieren auch Fehlantworten im Simulator.
+
+## Aus dem Quellcode bauen
+
+Benötigt werden ein Apple-Silicon-Mac, Xcode mit iOS- und watchOS-SDK sowie die zugehörigen Simulatoren. Das Projekt wurde mit Xcode 27.2 gebaut. Die Vorbereitung lädt die Bibliotheken aus dem festgelegten NobodyWho-Release, den dazugehörigen llama.cpp-Quellcode und das rund 219 MB große GGUF von Liquid AI. Die Skripte prüfen alle Downloads per SHA-256 und brechen bei Abweichungen ab. [Details zum Speicherbedarf und zum Build](Vendor/NobodyWho/README.md).
+
+```sh
+git clone https://github.com/GodModeAI2025/MyAssistant.git
+cd MyAssistant
+bash Tools/prepare.sh
+open Lumi.xcodeproj
+```
+
+- Für den Simulator das Schema **LumiPhone** mit dem iPhone und anschließend **Lumi** mit der gekoppelten simulierten Watch verwenden. Die Umgebungsvariable `LUMI_SILENT=1` schaltet den Ton in der Debug-Version der simulierten Watch aus. Das zusätzliche Schema **LumiRelease** startet die optimierte Watch-App. Hier für einen stillen Test vor der ersten Frage **Lumi → Ton** ausschalten.
+- Für eigene Geräte in allen drei Targets dasselbe Entwicklungsteam eintragen. Verwende eigene Bundle-IDs anstelle von `de.lumi.studio` und passe auch `WKCompanionAppBundleIdentifier` an. Die Kennungen der Watch und des Widgets bauen auf der iPhone- bzw. Watch-ID auf. Die gemeinsame [project.yml](project.yml) lässt sich mit `xcodegen generate` neu erzeugen. Das überschreibt direkt in Xcode geänderte Projekteinstellungen.
+- Die Watch-App ist in **LumiPhone** eingebettet. Komplikationen sind Teil der Watch-App. Der Cloud-Dienst ist optional.
+
+## Lokale Prüfungen ohne Audio
+
+```sh
+swift test --skip AudioTests
+bash Tools/check-model.sh
+node --test Service/relay.test.mjs
+```
+
+Ein vorhandenes Release-Archiv lässt sich mit `python3 Tools/check-archive.py /Pfad/Lumi.xcarchive` prüfen. Der Test kontrolliert Signatur, Architektur, Zuordnung der Apps, Größe, Lizenzdateien, Datenschutzmanifeste sowie die Prüfsummen aller 635 Bilder und des iPhone-Modellpakets.
+
+Der Modelltest nutzt den produktiven Swift-Code und dieselbe Modelldatei mit der macOS-Bibliothek von NobodyWho. Er braucht einen Apple-Silicon-Mac. Die sechs Tests des optionalen Textdienstes benötigen Node.js ab 22 und arbeiten mit simulierten Antworten. Die Xcode-Ziele benötigen kein Node.js.
+
+## Projektstruktur und Lizenzen
+
+| Pfad | Inhalt |
+| --- | --- |
+| [Watch](Watch) · [Phone](Phone) · [Widget](Widget) | SwiftUI-Oberflächen, lokale Modelle, Kommunikation und Komplikationen |
+| [Core](Core) · [Shared](Shared) | Rechenregeln, Packlisten, Satzbuch, Übertragung und gemeinsame Animationsgalerie |
+| [Resources](Resources) | Verwendete Bildfolgen, lokale Beispiele und Modellhinweise |
+| [Vendor/NobodyWho](Vendor/NobodyWho) | Swift-Schnittstelle, C-Header und Herkunft der nativen Bibliotheken |
+| [docs](docs) | Statische Landingpage mit stummer Vorschau. Lokal mit `python3 -m http.server 8768 --bind 127.0.0.1 --directory docs` aufrufen. |
+| [Documentation](Documentation) | Teststand, Grenzen und Animationsregie |
+
+Der eigene Projektcode steht unter der [MIT-Lizenz](LICENSE). Für [NobodyWho](Vendor/NobodyWho/LICENSE) gilt die EUPL-1.2. Die Gewichte von Liquid AI haben eine eigene [LFM Open License v1.0](Resources/WatchModel/LFM-1.0.txt) mit Bedingungen für die kommerzielle Nutzung. [Quellen und Prüfsumme](Resources/WatchModel/NOTICE.txt) sowie die Fremdlizenzen liegen auch in der Watch-App unter **KI-Modell → Lizenzen**. Signierschlüssel, Zugangsdaten, Modellgewichte und native Binärbibliotheken gehören nicht ins Git-Repository.

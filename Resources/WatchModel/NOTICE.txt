@@ -1,0 +1,42 @@
+LFM2.5-350M by Liquid AI, Inc., LFM Open License v1.0.
+Unmodified release weights, QAD Q4_0. See LFM-1.0.txt.
+https://huggingface.co/LiquidAI/LFM2.5-350M
+https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/tree/657e078c94084481950a2d555a941481f715536b
+LFM2.5-350M-QAD-Q4_0.gguf
+SHA-256 3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d
+
+NobodyWho 7.0.0 by the NobodyWho contributors. EUPL-1.2.
+https://github.com/nobodywho-ooo/nobodywho-swift/tree/7.0.0
+https://github.com/nobodywho-ooo/nobodywho/tree/nobodywho-swift-v7.0.0
+Lumi adapts the generated Swift bindings for arm64, removes unused speech
+interfaces and omits the prelinked ONNX component from optimized watchOS builds.
+The CPU registration unit is compiled without GGML_USE_CPU_REPACK to keep
+the original memory-mapped weights. All other retained objects are unchanged.
+See Tools/text-bindings.py, Tools/prepare.sh and Tools/prepare-cpu.sh.
+https://github.com/GodModeAI2025/MyAssistant
+Local packaging omits unrelated platforms and the optional macro plug-in.
+
+llama.cpp and ggml
+https://github.com/ggml-org/llama.cpp/tree/1579b02545274244eb159d204218d8dfab37baf0
+
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

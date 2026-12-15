@@ -1,0 +1,791 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		031B8650F01A45D4D98F8B90 /* Relay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F8443ABF7111B125893A6E8 /* Relay.swift */; };
+		138B2068C8B2A88054DCC2AA /* Lumi.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B860DC41FCF350889B4EF1F1 /* Lumi.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		13BDC97025262E4A075CC121 /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCC968FA207975025481AA9 /* Conversation.swift */; };
+		162A4C430D6C7573F63C4FA5 /* PhoneRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8AD2F4E6F061D1346BB90A1 /* PhoneRelay.swift */; };
+		18A22F59B78A3A518888CEAC /* Relay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F8443ABF7111B125893A6E8 /* Relay.swift */; };
+		1B394D07804C88257EC44C8D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5147751EAD5E81E8DD05A51E /* PrivacyInfo.xcprivacy */; };
+		1E1073E69854BCB698CF7445 /* ModelInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1BBAB1CB31FE39F549F499 /* ModelInstaller.swift */; };
+		1EF3A06F3A1CBB233B0E06F9 /* ModelPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADDC6534EA7E10815966A919 /* ModelPackage.swift */; };
+		28DFD1A0A1EF6DB1FB991410 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5A4902400A42329EC716E42 /* Stage.swift */; };
+		333B3EC148EB08C846348AD5 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9490A1CDA12653EE7EB6F0FC /* Avatar.swift */; };
+		348323A56961234FDBF981CB /* Dialogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A69A7197A454FE7579E86DB3 /* Dialogue.swift */; };
+		350AC1FB5EFE8CBAE79F051A /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDAEC76C3F5B1B5E772A8106 /* WatchModel.swift */; };
+		35F53491C6922E48EADDFB77 /* WatchAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6DC88DF369E6833FC51004 /* WatchAssistant.swift */; };
+		3AB517A4BCF35817ECFD2918 /* Phrasebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060CD2F73D20416443F39F6A /* Phrasebook.swift */; };
+		4A8831238623F4B044E1BAD1 /* ModelPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADDC6534EA7E10815966A919 /* ModelPackage.swift */; };
+		4F290FCB0854F4FC4D249DF4 /* NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = CA76DA9A192005A1503BE3A3 /* NOTICE.txt */; };
+		4FFE5A5537015DD45623764C /* Expression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878C488BB1CC3B088969ED36 /* Expression.swift */; };
+		549868FC7F3EF996469F1B32 /* Shake in Resources */ = {isa = PBXBuildFile; fileRef = 6092992F1496A5E24026A780 /* Shake */; };
+		55BD2DF2154A5EB5680048C8 /* OnDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666AE891B85983A252CD6F42 /* OnDevice.swift */; };
+		5DA78CF12812A9BCC81D751A /* ModelProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = A767862F86D58473543981DA /* ModelProgress.swift */; };
+		650BA66BF9A910B2A9271067 /* NobodyWho in Frameworks */ = {isa = PBXBuildFile; productRef = 01D1BEB3685F613C9B3808FA /* NobodyWho */; };
+		6AC8EC83C392D5B41FBF0F93 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5C120FC65AFC4B30D8FF38 /* VoiceCapture.swift */; };
+		740A967EF22BF0B871382BB8 /* WatchAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6DC88DF369E6833FC51004 /* WatchAssistant.swift */; };
+		75AD554D7DA829F4903858BC /* Expression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878C488BB1CC3B088969ED36 /* Expression.swift */; };
+		75E2EAE9582D47D6BF1BA3B3 /* PackingEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E0C09D845470F61AE1BA605 /* PackingEditor.swift */; };
+		77C0EAD4DBD0FFB6DE353AB6 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289E80255646D7DA0ECF6FFB /* Library.swift */; };
+		78094A42AC3738A52BFAE7C6 /* Phrasebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060CD2F73D20416443F39F6A /* Phrasebook.swift */; };
+		7E292EB6B5CFD8C7242DDF91 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 791D20689BFFB2CC40B72A07 /* WatchRelay.swift */; };
+		96CFA96A06F167816F436D2F /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28ACF5D3AF436405F3C077CB /* Session.swift */; };
+		97D43AD00AC2CE4E7574C9EF /* Audio in Resources */ = {isa = PBXBuildFile; fileRef = 44B807B1F360FC99FCE9BD29 /* Audio */; };
+		9A734BB3EBAFFCE8EC514460 /* AnimationGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4979DF0F17051133BBD74324 /* AnimationGallery.swift */; };
+		A1B4AEC04D1A5DC5B91F8118 /* LumiWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40DBCB63F7CEB718C5B9B89A /* LumiWidget.swift */; };
+		A1E63608C132DD7E97333F73 /* Shake in Resources */ = {isa = PBXBuildFile; fileRef = 6092992F1496A5E24026A780 /* Shake */; };
+		A2425AFF10C3FB42BAEBBDD4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AAA23DFDBE4AAE07372AB65D /* PrivacyInfo.xcprivacy */; };
+		A2835B9421D499B869C6B60F /* WatchModel in Resources */ = {isa = PBXBuildFile; fileRef = 32D282CFA8F73F11ABA3A1EF /* WatchModel */; };
+		A7D169DF08ECDA10EE56E849 /* LumiWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7750D6BBBE6501A53189A493 /* LumiWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AEFE1B73276F7E482318AA57 /* CloudSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487ED4884359E16F775C5278 /* CloudSettings.swift */; };
+		AF209B41968116537F0C9FD5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 67E052428965E0050860DA03 /* Assets.xcassets */; };
+		AF961630512E91FF15E622E0 /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB43D970DD420671093715BF /* Playback.swift */; };
+		B035B9CE0641893CE08CF363 /* Characters in Resources */ = {isa = PBXBuildFile; fileRef = 75F7524A5294BDCC709E5768 /* Characters */; };
+		B067A53F5A1FB534E1A40E20 /* LumiPhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738D732F83E825BAF7401276 /* LumiPhoneApp.swift */; };
+		B1698C5F78F433AAEDDF7B20 /* ReplyText.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFD7A325A0C67B03902A80E /* ReplyText.swift */; };
+		B1892D57B2A25DD152C87954 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D325838AE1F00E50FBC2EE27 /* Assets.xcassets */; };
+		B48BFD0F72B606E583EC4847 /* LumiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 064CB5CCCBD69B23E6F2F1CF /* LumiApp.swift */; };
+		B62AE8699D9BE36FEC24C3D1 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28ACF5D3AF436405F3C077CB /* Session.swift */; };
+		BEE0E276093A88D0BF5EFC10 /* ReplyText.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFD7A325A0C67B03902A80E /* ReplyText.swift */; };
+		BF3A54250D7B55737A7AC6F6 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9490A1CDA12653EE7EB6F0FC /* Avatar.swift */; };
+		C13C1E498D037404943EF92F /* SpeechOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70B03AEA3748C4C6B788C90 /* SpeechOutput.swift */; };
+		C3617F30FE9C8E94D53D2A34 /* Travel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A288A99CA7711BE56677BE68 /* Travel.swift */; };
+		CD927850C754A42BD63010B5 /* Characters in Resources */ = {isa = PBXBuildFile; fileRef = 75F7524A5294BDCC709E5768 /* Characters */; };
+		CF4B180E5D9CA41B5625EBC6 /* LiveRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82DFCBC0BBDA444AF222C723 /* LiveRoom.swift */; };
+		D10C73A9AD30522B7898E879 /* AnimationGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4979DF0F17051133BBD74324 /* AnimationGallery.swift */; };
+		D62DE85B674BA94328573330 /* NobodyWho-EUPL-1.2.txt in Resources */ = {isa = PBXBuildFile; fileRef = 932738C057A6E07AE85476DB /* NobodyWho-EUPL-1.2.txt */; };
+		D73CED10CE769B09BB330189 /* ModelProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = A767862F86D58473543981DA /* ModelProgress.swift */; };
+		E2F375692AF2D6DF2D83BB3B /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA97E13BBCF6B28C6CE654E /* Studio.swift */; };
+		E499F91BDC995F5EF0BE18FD /* Dialogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A69A7197A454FE7579E86DB3 /* Dialogue.swift */; };
+		F276C8317A5283A611292424 /* LFM-1.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = E2A52CAD2C8D180984A3070F /* LFM-1.0.txt */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4D532E08915E0FCAEB9D2BB8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 448A4E2468B288A99DE3EC61 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 669BF02AD2F9C5C44C2E6690;
+			remoteInfo = Lumi;
+		};
+		F7DEF8F73F7EA0DB2FD91B32 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 448A4E2468B288A99DE3EC61 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B15637CDA789AA6398EC7B6A;
+			remoteInfo = LumiWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		1F475350636C50904AD62AC0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A7D169DF08ECDA10EE56E849 /* LumiWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		96A40B5AC45B45C4390CACC9 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				138B2068C8B2A88054DCC2AA /* Lumi.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		060CD2F73D20416443F39F6A /* Phrasebook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phrasebook.swift; sourceTree = "<group>"; };
+		064CB5CCCBD69B23E6F2F1CF /* LumiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumiApp.swift; sourceTree = "<group>"; };
+		0AC4F70770819250CEA4F240 /* NobodyWho */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NobodyWho; path = Vendor/NobodyWho; sourceTree = SOURCE_ROOT; };
+		1E6DC88DF369E6833FC51004 /* WatchAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAssistant.swift; sourceTree = "<group>"; };
+		289E80255646D7DA0ECF6FFB /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		28ACF5D3AF436405F3C077CB /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		32D282CFA8F73F11ABA3A1EF /* WatchModel */ = {isa = PBXFileReference; lastKnownFileType = folder; name = WatchModel; path = Resources/WatchModel; sourceTree = SOURCE_ROOT; };
+		40DBCB63F7CEB718C5B9B89A /* LumiWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumiWidget.swift; sourceTree = "<group>"; };
+		44B807B1F360FC99FCE9BD29 /* Audio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Audio; path = Resources/Audio; sourceTree = SOURCE_ROOT; };
+		487ED4884359E16F775C5278 /* CloudSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSettings.swift; sourceTree = "<group>"; };
+		4979DF0F17051133BBD74324 /* AnimationGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationGallery.swift; sourceTree = "<group>"; };
+		4F8443ABF7111B125893A6E8 /* Relay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Relay.swift; sourceTree = "<group>"; };
+		5147751EAD5E81E8DD05A51E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6092992F1496A5E24026A780 /* Shake */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Shake; path = Resources/Shake; sourceTree = SOURCE_ROOT; };
+		666AE891B85983A252CD6F42 /* OnDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDevice.swift; sourceTree = "<group>"; };
+		67E052428965E0050860DA03 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6B5C120FC65AFC4B30D8FF38 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
+		6F1BBAB1CB31FE39F549F499 /* ModelInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelInstaller.swift; sourceTree = "<group>"; };
+		738D732F83E825BAF7401276 /* LumiPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumiPhoneApp.swift; sourceTree = "<group>"; };
+		75F7524A5294BDCC709E5768 /* Characters */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Characters; path = Resources/Characters; sourceTree = SOURCE_ROOT; };
+		7750D6BBBE6501A53189A493 /* LumiWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LumiWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		791D20689BFFB2CC40B72A07 /* WatchRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
+		7FA97E13BBCF6B28C6CE654E /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		82DFCBC0BBDA444AF222C723 /* LiveRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoom.swift; sourceTree = "<group>"; };
+		878C488BB1CC3B088969ED36 /* Expression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Expression.swift; sourceTree = "<group>"; };
+		8E0C09D845470F61AE1BA605 /* PackingEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackingEditor.swift; sourceTree = "<group>"; };
+		932738C057A6E07AE85476DB /* NobodyWho-EUPL-1.2.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "NobodyWho-EUPL-1.2.txt"; sourceTree = "<group>"; };
+		944784FD1A1755142F29F5BE /* LumiPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LumiPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9490A1CDA12653EE7EB6F0FC /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
+		A288A99CA7711BE56677BE68 /* Travel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Travel.swift; sourceTree = "<group>"; };
+		A5A4902400A42329EC716E42 /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
+		A69A7197A454FE7579E86DB3 /* Dialogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogue.swift; sourceTree = "<group>"; };
+		A767862F86D58473543981DA /* ModelProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelProgress.swift; sourceTree = "<group>"; };
+		AAA23DFDBE4AAE07372AB65D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		ACCC968FA207975025481AA9 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
+		ADDC6534EA7E10815966A919 /* ModelPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelPackage.swift; sourceTree = "<group>"; };
+		B70B03AEA3748C4C6B788C90 /* SpeechOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechOutput.swift; sourceTree = "<group>"; };
+		B860DC41FCF350889B4EF1F1 /* Lumi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lumi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8AD2F4E6F061D1346BB90A1 /* PhoneRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRelay.swift; sourceTree = "<group>"; };
+		BB43D970DD420671093715BF /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
+		CA76DA9A192005A1503BE3A3 /* NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE.txt; sourceTree = "<group>"; };
+		D325838AE1F00E50FBC2EE27 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DDAEC76C3F5B1B5E772A8106 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
+		E2A52CAD2C8D180984A3070F /* LFM-1.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LFM-1.0.txt"; sourceTree = "<group>"; };
+		FBFD7A325A0C67B03902A80E /* ReplyText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyText.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		210DE38585A9D24258F55EC2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				650BA66BF9A910B2A9271067 /* NobodyWho in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		40862043FA09363BFE9A857D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4979DF0F17051133BBD74324 /* AnimationGallery.swift */,
+				ADDC6534EA7E10815966A919 /* ModelPackage.swift */,
+				A767862F86D58473543981DA /* ModelProgress.swift */,
+				4F8443ABF7111B125893A6E8 /* Relay.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		503480AAF9156F648923A1D9 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A69A7197A454FE7579E86DB3 /* Dialogue.swift */,
+				060CD2F73D20416443F39F6A /* Phrasebook.swift */,
+				FBFD7A325A0C67B03902A80E /* ReplyText.swift */,
+				28ACF5D3AF436405F3C077CB /* Session.swift */,
+				1E6DC88DF369E6833FC51004 /* WatchAssistant.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		51DD6765444B1A84406BF33D /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				0AC4F70770819250CEA4F240 /* NobodyWho */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		760DD6C5425CD58EC690A904 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				D325838AE1F00E50FBC2EE27 /* Assets.xcassets */,
+				487ED4884359E16F775C5278 /* CloudSettings.swift */,
+				738D732F83E825BAF7401276 /* LumiPhoneApp.swift */,
+				666AE891B85983A252CD6F42 /* OnDevice.swift */,
+				B8AD2F4E6F061D1346BB90A1 /* PhoneRelay.swift */,
+				AAA23DFDBE4AAE07372AB65D /* PrivacyInfo.xcprivacy */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		772C3FF620DBEBEDA964767D = {
+			isa = PBXGroup;
+			children = (
+				44B807B1F360FC99FCE9BD29 /* Audio */,
+				75F7524A5294BDCC709E5768 /* Characters */,
+				6092992F1496A5E24026A780 /* Shake */,
+				32D282CFA8F73F11ABA3A1EF /* WatchModel */,
+				503480AAF9156F648923A1D9 /* Core */,
+				51DD6765444B1A84406BF33D /* Packages */,
+				760DD6C5425CD58EC690A904 /* Phone */,
+				40862043FA09363BFE9A857D /* Shared */,
+				92F55DF641866937E7F76873 /* Watch */,
+				BCAFE0D1B5E3C22EAA016E4D /* WatchModel */,
+				A48F309DDE618D90BE92B5BA /* Widget */,
+				FCFE0235E7E2680FD8F4A6B3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		92F55DF641866937E7F76873 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				67E052428965E0050860DA03 /* Assets.xcassets */,
+				9490A1CDA12653EE7EB6F0FC /* Avatar.swift */,
+				ACCC968FA207975025481AA9 /* Conversation.swift */,
+				878C488BB1CC3B088969ED36 /* Expression.swift */,
+				289E80255646D7DA0ECF6FFB /* Library.swift */,
+				82DFCBC0BBDA444AF222C723 /* LiveRoom.swift */,
+				064CB5CCCBD69B23E6F2F1CF /* LumiApp.swift */,
+				6F1BBAB1CB31FE39F549F499 /* ModelInstaller.swift */,
+				8E0C09D845470F61AE1BA605 /* PackingEditor.swift */,
+				BB43D970DD420671093715BF /* Playback.swift */,
+				5147751EAD5E81E8DD05A51E /* PrivacyInfo.xcprivacy */,
+				B70B03AEA3748C4C6B788C90 /* SpeechOutput.swift */,
+				A5A4902400A42329EC716E42 /* Stage.swift */,
+				7FA97E13BBCF6B28C6CE654E /* Studio.swift */,
+				A288A99CA7711BE56677BE68 /* Travel.swift */,
+				6B5C120FC65AFC4B30D8FF38 /* VoiceCapture.swift */,
+				DDAEC76C3F5B1B5E772A8106 /* WatchModel.swift */,
+				791D20689BFFB2CC40B72A07 /* WatchRelay.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		A48F309DDE618D90BE92B5BA /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				40DBCB63F7CEB718C5B9B89A /* LumiWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		BCAFE0D1B5E3C22EAA016E4D /* WatchModel */ = {
+			isa = PBXGroup;
+			children = (
+				E2A52CAD2C8D180984A3070F /* LFM-1.0.txt */,
+				932738C057A6E07AE85476DB /* NobodyWho-EUPL-1.2.txt */,
+				CA76DA9A192005A1503BE3A3 /* NOTICE.txt */,
+			);
+			name = WatchModel;
+			path = Resources/WatchModel;
+			sourceTree = "<group>";
+		};
+		FCFE0235E7E2680FD8F4A6B3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B860DC41FCF350889B4EF1F1 /* Lumi.app */,
+				944784FD1A1755142F29F5BE /* LumiPhone.app */,
+				7750D6BBBE6501A53189A493 /* LumiWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		669BF02AD2F9C5C44C2E6690 /* Lumi */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 92B504BB9B88488FD4A36819 /* Build configuration list for PBXNativeTarget "Lumi" */;
+			buildPhases = (
+				0508B75F41C9508A5804728C /* Sources */,
+				C07F51091594C2EA43A7BA74 /* Resources */,
+				210DE38585A9D24258F55EC2 /* Frameworks */,
+				1F475350636C50904AD62AC0 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E5D2B0CCC9E907BBE0B3B5BF /* PBXTargetDependency */,
+			);
+			name = Lumi;
+			packageProductDependencies = (
+				01D1BEB3685F613C9B3808FA /* NobodyWho */,
+			);
+			productName = Lumi;
+			productReference = B860DC41FCF350889B4EF1F1 /* Lumi.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B15637CDA789AA6398EC7B6A /* LumiWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 439221B21F9500F3F868232B /* Build configuration list for PBXNativeTarget "LumiWidget" */;
+			buildPhases = (
+				DA73AE5FE5280E7E367DCE4C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LumiWidget;
+			packageProductDependencies = (
+			);
+			productName = LumiWidget;
+			productReference = 7750D6BBBE6501A53189A493 /* LumiWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C4AAF6F4290539D0B90492A3 /* LumiPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1750626C8C0E5EB4AAB09CC3 /* Build configuration list for PBXNativeTarget "LumiPhone" */;
+			buildPhases = (
+				CF4E45DEE89D6531B14BCFD4 /* Sources */,
+				C9449D694124F677E1963EC8 /* Resources */,
+				96A40B5AC45B45C4390CACC9 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D1E77B0174984A358AA01871 /* PBXTargetDependency */,
+			);
+			name = LumiPhone;
+			packageProductDependencies = (
+			);
+			productName = LumiPhone;
+			productReference = 944784FD1A1755142F29F5BE /* LumiPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		448A4E2468B288A99DE3EC61 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					669BF02AD2F9C5C44C2E6690 = {
+						ProvisioningStyle = Automatic;
+					};
+					B15637CDA789AA6398EC7B6A = {
+						ProvisioningStyle = Automatic;
+					};
+					C4AAF6F4290539D0B90492A3 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 3839CA8F4D03496D1AABF912 /* Build configuration list for PBXProject "Lumi" */;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+			);
+			mainGroup = 772C3FF620DBEBEDA964767D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				44B025580AEA0300F7D7EE4B /* XCLocalSwiftPackageReference "Vendor/NobodyWho" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FCFE0235E7E2680FD8F4A6B3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				669BF02AD2F9C5C44C2E6690 /* Lumi */,
+				C4AAF6F4290539D0B90492A3 /* LumiPhone */,
+				B15637CDA789AA6398EC7B6A /* LumiWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C07F51091594C2EA43A7BA74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF209B41968116537F0C9FD5 /* Assets.xcassets in Resources */,
+				97D43AD00AC2CE4E7574C9EF /* Audio in Resources */,
+				CD927850C754A42BD63010B5 /* Characters in Resources */,
+				F276C8317A5283A611292424 /* LFM-1.0.txt in Resources */,
+				4F290FCB0854F4FC4D249DF4 /* NOTICE.txt in Resources */,
+				D62DE85B674BA94328573330 /* NobodyWho-EUPL-1.2.txt in Resources */,
+				1B394D07804C88257EC44C8D /* PrivacyInfo.xcprivacy in Resources */,
+				A1E63608C132DD7E97333F73 /* Shake in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C9449D694124F677E1963EC8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1892D57B2A25DD152C87954 /* Assets.xcassets in Resources */,
+				B035B9CE0641893CE08CF363 /* Characters in Resources */,
+				A2425AFF10C3FB42BAEBBDD4 /* PrivacyInfo.xcprivacy in Resources */,
+				549868FC7F3EF996469F1B32 /* Shake in Resources */,
+				A2835B9421D499B869C6B60F /* WatchModel in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0508B75F41C9508A5804728C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A734BB3EBAFFCE8EC514460 /* AnimationGallery.swift in Sources */,
+				333B3EC148EB08C846348AD5 /* Avatar.swift in Sources */,
+				13BDC97025262E4A075CC121 /* Conversation.swift in Sources */,
+				E499F91BDC995F5EF0BE18FD /* Dialogue.swift in Sources */,
+				4FFE5A5537015DD45623764C /* Expression.swift in Sources */,
+				77C0EAD4DBD0FFB6DE353AB6 /* Library.swift in Sources */,
+				CF4B180E5D9CA41B5625EBC6 /* LiveRoom.swift in Sources */,
+				B48BFD0F72B606E583EC4847 /* LumiApp.swift in Sources */,
+				1E1073E69854BCB698CF7445 /* ModelInstaller.swift in Sources */,
+				4A8831238623F4B044E1BAD1 /* ModelPackage.swift in Sources */,
+				D73CED10CE769B09BB330189 /* ModelProgress.swift in Sources */,
+				75E2EAE9582D47D6BF1BA3B3 /* PackingEditor.swift in Sources */,
+				3AB517A4BCF35817ECFD2918 /* Phrasebook.swift in Sources */,
+				AF961630512E91FF15E622E0 /* Playback.swift in Sources */,
+				031B8650F01A45D4D98F8B90 /* Relay.swift in Sources */,
+				BEE0E276093A88D0BF5EFC10 /* ReplyText.swift in Sources */,
+				96CFA96A06F167816F436D2F /* Session.swift in Sources */,
+				C13C1E498D037404943EF92F /* SpeechOutput.swift in Sources */,
+				28DFD1A0A1EF6DB1FB991410 /* Stage.swift in Sources */,
+				E2F375692AF2D6DF2D83BB3B /* Studio.swift in Sources */,
+				C3617F30FE9C8E94D53D2A34 /* Travel.swift in Sources */,
+				6AC8EC83C392D5B41FBF0F93 /* VoiceCapture.swift in Sources */,
+				740A967EF22BF0B871382BB8 /* WatchAssistant.swift in Sources */,
+				350AC1FB5EFE8CBAE79F051A /* WatchModel.swift in Sources */,
+				7E292EB6B5CFD8C7242DDF91 /* WatchRelay.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF4E45DEE89D6531B14BCFD4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D10C73A9AD30522B7898E879 /* AnimationGallery.swift in Sources */,
+				BF3A54250D7B55737A7AC6F6 /* Avatar.swift in Sources */,
+				AEFE1B73276F7E482318AA57 /* CloudSettings.swift in Sources */,
+				348323A56961234FDBF981CB /* Dialogue.swift in Sources */,
+				75AD554D7DA829F4903858BC /* Expression.swift in Sources */,
+				B067A53F5A1FB534E1A40E20 /* LumiPhoneApp.swift in Sources */,
+				1EF3A06F3A1CBB233B0E06F9 /* ModelPackage.swift in Sources */,
+				5DA78CF12812A9BCC81D751A /* ModelProgress.swift in Sources */,
+				55BD2DF2154A5EB5680048C8 /* OnDevice.swift in Sources */,
+				162A4C430D6C7573F63C4FA5 /* PhoneRelay.swift in Sources */,
+				78094A42AC3738A52BFAE7C6 /* Phrasebook.swift in Sources */,
+				18A22F59B78A3A518888CEAC /* Relay.swift in Sources */,
+				B1698C5F78F433AAEDDF7B20 /* ReplyText.swift in Sources */,
+				B62AE8699D9BE36FEC24C3D1 /* Session.swift in Sources */,
+				35F53491C6922E48EADDFB77 /* WatchAssistant.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA73AE5FE5280E7E367DCE4C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B4AEC04D1A5DC5B91F8118 /* LumiWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D1E77B0174984A358AA01871 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 669BF02AD2F9C5C44C2E6690 /* Lumi */;
+			targetProxy = 4D532E08915E0FCAEB9D2BB8 /* PBXContainerItemProxy */;
+		};
+		E5D2B0CCC9E907BBE0B3B5BF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B15637CDA789AA6398EC7B6A /* LumiWidget */;
+			targetProxy = F7DEF8F73F7EA0DB2FD91B32 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		09F34A88EA46C0782221333B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Config/Phone.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		25B5688E6A68CB4A9D2291F3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEAD_CODE_STRIPPING = YES;
+				"EXCLUDED_ARCHS[sdk=watchsimulator*]" = x86_64;
+				INFOPLIST_FILE = Config/Lumi.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LUMI_NATIVE_LIB = libnobodywho_mapped.a;
+				"OTHER_LDFLAGS[sdk=watchos*][arch=arm64]" = "$(inherited) \"$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64/$(LUMI_NATIVE_LIB)\"";
+				"OTHER_LDFLAGS[sdk=watchsimulator*][arch=arm64]" = "$(inherited) \"$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64-simulator/$(LUMI_NATIVE_LIB)\"";
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		34506DCDA45E7C4869A34A45 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Config/Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio.watchkitapp.lumiwidgets;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		883E02A0FF555B20C8321174 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 8;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.3.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		9A9722B467D20094E326BAAE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 8;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.3.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		E9220E1E07F6285DBB57ED04 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Config/Phone.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		EA8E3DA45E1FE3F0FC139BCE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				DEAD_CODE_STRIPPING = YES;
+				"EXCLUDED_ARCHS[sdk=watchsimulator*]" = x86_64;
+				INFOPLIST_FILE = Config/Lumi.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LUMI_NATIVE_LIB = libnobodywho_text.a;
+				"OTHER_LDFLAGS[sdk=watchos*][arch=arm64]" = "$(inherited) \"$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64/$(LUMI_NATIVE_LIB)\"";
+				"OTHER_LDFLAGS[sdk=watchsimulator*][arch=arm64]" = "$(inherited) \"$(SRCROOT)/Vendor/NobodyWho/NobodyWhoNative.xcframework/watchos-arm64-simulator/$(LUMI_NATIVE_LIB)\"";
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		F429B3E8FA0F7EED412AA365 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Config/Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = de.lumi.studio.watchkitapp.lumiwidgets;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1750626C8C0E5EB4AAB09CC3 /* Build configuration list for PBXNativeTarget "LumiPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E9220E1E07F6285DBB57ED04 /* Debug */,
+				09F34A88EA46C0782221333B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3839CA8F4D03496D1AABF912 /* Build configuration list for PBXProject "Lumi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				883E02A0FF555B20C8321174 /* Debug */,
+				9A9722B467D20094E326BAAE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		439221B21F9500F3F868232B /* Build configuration list for PBXNativeTarget "LumiWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F429B3E8FA0F7EED412AA365 /* Debug */,
+				34506DCDA45E7C4869A34A45 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		92B504BB9B88488FD4A36819 /* Build configuration list for PBXNativeTarget "Lumi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				25B5688E6A68CB4A9D2291F3 /* Debug */,
+				EA8E3DA45E1FE3F0FC139BCE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		44B025580AEA0300F7D7EE4B /* XCLocalSwiftPackageReference "Vendor/NobodyWho" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/NobodyWho;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		01D1BEB3685F613C9B3808FA /* NobodyWho */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NobodyWho;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 448A4E2468B288A99DE3EC61 /* Project object */;
+}
