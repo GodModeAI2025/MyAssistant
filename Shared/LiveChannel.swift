@@ -40,10 +40,10 @@ final class LiveChannel {
     }
 
     func post(_ event: LivePacket.Event, turn: UUID? = nil, text: String = "",
-              payload: Data? = nil, milliseconds: Int = 0) {
+              payload: Data? = nil, milliseconds: Int = 0, pair: BilingualTranscript? = nil) {
         guard !failed else { return }
         var packet = LivePacket(id, event, turn: turn, text: text,
-                                payload: payload, milliseconds: milliseconds)
+                                payload: payload, milliseconds: milliseconds, pair: pair)
         let number = sent
         packet.sequence = number
         guard packet.valid, route.allows(packet), let bytes = try? Wire.pack(packet) else {

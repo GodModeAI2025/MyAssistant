@@ -214,9 +214,19 @@ private struct LiveSetup: View {
                 Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
             }
             SpeechSettings(device: device)
+            Section("Auf der Uhr übersetzen") {
+                Text("Öffne „Übersetzen“ auf der Watch. Wähle Deutsch ↔ Englisch oder Deutsch ↔ Spanisch, schalte den Ton ein und tippe auf „Lokal starten“.")
+                Text("Sprich in einer der beiden Sprachen und mach kurz Pause. Lumi übersetzt jeden Satz in die andere Sprache. Dieselbe Person kann direkt weitersprechen.")
+                Text("Beide Sprachen müssen bei der Spracherkennung bereit sein. Lade für freie Sätze das Sprachpaar auf der Startseite. In „Ein Satz & Text“ kannst du auch schreiben.")
+            }
+            Section("Länger aktiv") {
+                Text("Schalte vor dem lokalen Start auf der Watch „Länger aktiv“ ein. Das Mikrofon bleibt bei gesenktem Arm an, bis du auflegst, Lumi verlässt, zwei Minuten pausierst oder eine Stunde erreicht ist.")
+                Text("Ohne die Option endet Live beim Absenken oder nach 30 Sekunden Ruhe. OpenAI Live bleibt auf zehn Minuten begrenzt und endet immer beim Absenken.")
+                Text("Wie lange das Display hell bleibt, bestimmt watchOS. Wähle auf der Uhr unter „Display & Helligkeit“ eine Aktivitätsdauer von 70 Sekunden und unter „Allgemein“ bei „Zur Uhr zurück“ die Option „Nach 1 Stunde“.")
+            }
             Section("Antworten") {
                 Text("Für freie Fragen wählst du auf der Uhr unter „KI-Modell“ die Apple Watch mit installiertem LFM2.5 oder ein unterstütztes iPhone mit Apple Intelligence. Für „Wie geht’s dir?“ oder „Was sind fünfzehn Prozent von achtzig?“ brauchst du kein zusätzliches Modell.")
-                Text("Du kannst Lumi bei aktivem Echofilter ins Wort fallen. Tippe auf die Figur, um eine Antwort sofort abzubrechen. Beim Absenken der Uhr endet Live.")
+                Text("Du kannst Lumi bei aktivem Echofilter ins Wort fallen. Tippe auf die Figur, um eine Antwort sofort abzubrechen.")
             }
             Section {
                 NavigationLink {
@@ -273,6 +283,8 @@ private struct LanguagePair: Hashable, Sendable {
         LanguagePair(source: .german, target: .spanish)
     ]
 
+    var language: TravelLanguage { target == .english || source == .english ? .english : .spanish }
+
     var reversed: Self { Self(source: target, target: source) }
     var title: String { "\(source.name) → \(target.name)" }
 
@@ -286,6 +298,7 @@ private final class PackState {
     private(set) var status: [LanguagePair: LanguageAvailability.Status] = [:]
     private(set) var configuration: TranslationSession.Configuration?
     private(set) var pending: LanguagePair?
+    private var preparedReverse = false
     private(set) var errorMessage: String?
 
     func refresh() async {
@@ -301,12 +314,25 @@ private final class PackState {
         guard pending == nil else { return }
         errorMessage = nil
         pending = pair
+        preparedReverse = false
         configuration = .init(source: pair.source.language, target: pair.target.language)
     }
 
     func finished(success: Bool) async {
+        guard let completed = pending else { return }
         await refresh()
-        errorMessage = success ? nil : "Das Laden wurde nicht abgeschlossen. Bitte versuch es erneut."
+        guard completed == pending else { return }
+        // Some installations provide both directions at once. Prepare the
+        // remaining direction only after the first one is confirmed installed.
+        if success, !Task.isCancelled, !preparedReverse, status[completed] == .installed,
+           status[completed.reversed] == .supported {
+            preparedReverse = true
+            pending = completed.reversed
+            configuration = .init(source: completed.target.language, target: completed.source.language)
+            return
+        }
+        let ready = status[completed] == .installed && status[completed.reversed] == .installed
+        errorMessage = ready ? nil : "Das Sprachpaar ist noch nicht bereit. Bitte versuch es erneut."
         pending = nil
         configuration = nil
     }
@@ -333,7 +359,7 @@ private struct LanguagePacks: View {
                         Button("Laden", systemImage: "arrow.down.circle") { packs.install(missing) }
                             .buttonStyle(.borderless)
                             .disabled(packs.pending != nil)
-                            .accessibilityLabel("Sprachpaket \(missing.title) laden")
+                            .accessibilityLabel("Sprachpaket \(pair.language.pairName) laden")
                     }
                 }
             }
@@ -341,7 +367,7 @@ private struct LanguagePacks: View {
         } header: {
             Text("Sprachpakete für Übersetzungen")
         } footer: {
-            Text("Das Laden benötigt Internet. Sobald beide Richtungen bereit sind, übersetzt Lumi auf diesem iPhone auch offline.")
+            Text("Ein Sprachpaar genügt. Nach dem Laden übersetzt Lumi in beide Richtungen auch offline. Für den Download brauchst du Internet.")
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await packs.refresh() }
@@ -367,10 +393,11 @@ private struct LocalConversation: View {
     @State private var modelHistory: [RelayMessage] = []
     @State private var firstSentence = ""
     @State private var translating = false
-    @State private var direction = LanguagePair.pairs[0]
+    @State private var pair = LanguagePair.pairs[0]
+    @State private var needsSource = false
     @State private var input = ""
     @State private var history: [RelayMessage] = []
-    @State private var translation: String?
+    @State private var translation: (value: String, direction: LanguagePair)?
     @State private var error: String?
     @State private var job: Task<Void, Never>?
     @FocusState private var focused: Bool
@@ -403,15 +430,17 @@ private struct LocalConversation: View {
                 .pickerStyle(.segmented)
                 .disabled(job != nil)
                 if translating {
-                    Picker("Richtung", selection: $direction) {
-                        ForEach(LanguagePair.pairs.flatMap { [$0, $0.reversed] }, id: \.self) { pair in
-                            Text(pair.title).tag(pair)
+                    Picker("Sprachpaar", selection: $pair) {
+                        ForEach(LanguagePair.pairs, id: \.self) { option in
+                            Text(option.language.pairName).tag(option)
                         }
                     }
+                    .accessibilityIdentifier("translationPair")
                     .disabled(job != nil)
                 }
                 TextField(translating ? "Was möchtest du übersetzen?" : "Frag Lumi …", text: $input, axis: .vertical)
                     .lineLimit(2...6)
+                    .autocorrectionDisabled(translating)
                     .focused($focused)
                     .disabled(job != nil)
                 if input.count > 1200 {
@@ -426,19 +455,26 @@ private struct LocalConversation: View {
                         Spacer()
                         Button("Abbrechen", role: .cancel) { job?.cancel() }
                     }
+                } else if translating && needsSource {
+                    Text("In welcher Sprache ist dieser Satz?").font(.subheadline)
+                    HStack {
+                        Button("Deutsch") { send(source: .german) }
+                        Button(pair.target.name) { send(source: .foreign) }
+                    }
+                    .buttonStyle(.bordered)
                 } else {
-                    Button(translating ? "Übersetzen" : "Fragen", systemImage: "arrow.up.circle.fill", action: send)
+                    Button(translating ? "Übersetzen" : "Fragen", systemImage: "arrow.up.circle.fill") { send() }
                         .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || input.count > 1200)
                 }
             } footer: {
-                Text(translating ? "Bekannte Reisesätze sind auch ohne Sprachpaket verfügbar."
+                Text(translating ? "Schreib auf Deutsch oder \(pair.target.name). Lumi erkennt die Sprache bei jedem Satz neu und übersetzt in die andere. Reisesätze gehen auch ohne Sprachpaket."
                      : "Nur auf diesem iPhone. Probiere „Zeig mir Bauen“ oder „Schau mal neugierig“.")
             }
             if let error {
                 Section { Label(error, systemImage: "info.circle") }
             }
             if translating, let translation {
-                Section(direction.target.name) { Text(translation).textSelection(.enabled) }
+                Section(translation.direction.title) { Text(verbatim: translation.value).textSelection(.enabled) }
             } else if !translating, let reply = history.last, history.count >= 2 {
                 Section("Lumi") {
                     VStack(alignment: .leading, spacing: 8) {
@@ -471,15 +507,22 @@ private struct LocalConversation: View {
         .navigationTitle("Auf dem iPhone")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
-        .onChange(of: direction) { _, _ in
+        .onChange(of: pair) { _, _ in
+            needsSource = false
             translation = nil
             error = nil
         }
         .onChange(of: input) { _, _ in
+            needsSource = false
             translation = nil
             error = nil
         }
-        .onChange(of: translating) { _, _ in error = nil; performance = nil }
+        .onChange(of: translating) { _, _ in
+            error = nil
+            needsSource = false
+            translation = nil
+            performance = nil
+        }
         .task(id: performanceStart) {
             guard let performance else { return }
             do { try await Task.sleep(for: .seconds(performance.duration)) } catch { return }
@@ -502,7 +545,7 @@ private struct LocalConversation: View {
         input = ""
     }
 
-    private func send() {
+    private func send(source: BilingualTranscript.Source? = nil) {
         focused = false
         error = nil
         performance = nil
@@ -526,10 +569,23 @@ private struct LocalConversation: View {
                 return
             }
         }
-        let request = translating
-            ? RelayRequest(kind: .translate, text: text, source: direction.source.rawValue, target: direction.target.rawValue)
-            : RelayRequest(kind: .chat, text: text, history: modelHistory)
-        if translating { translation = nil }
+        var direction = pair
+        let request: RelayRequest
+        if translating {
+            translation = nil
+            let sentence = BilingualTranscript.typed(text, other: pair.target.rawValue)
+            let detected = source ?? sentence.source { pair.language.knownPhrase($0, fromGerman: $1) != nil }
+            guard let detected else {
+                needsSource = true
+                return
+            }
+            needsSource = false
+            if detected == .foreign { direction = pair.reversed }
+            request = RelayRequest(kind: .translate, text: text,
+                                   source: direction.source.rawValue, target: direction.target.rawValue)
+        } else {
+            request = RelayRequest(kind: .chat, text: text, history: modelHistory)
+        }
         job = Task {
             defer { job = nil; firstSentence = "" }
             do {
@@ -538,7 +594,7 @@ private struct LocalConversation: View {
                 }
                 try Task.checkCancellation()
                 if translating {
-                    translation = answer
+                    translation = (answer, direction)
                     show(.activity(.read))
                 } else {
                     append(text, answer, fromModel: true)

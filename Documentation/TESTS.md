@@ -1,5 +1,27 @@
 # Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
 
+## Build 10 auf dem Mac
+
+**Automatischer Dolmetscher und längere lokale Gespräche.** Die Anleitung steht unter [Zu zweit übersetzen](LIVE.md#zu-zweit-übersetzen) und [Länger aktiv](LIVE.md#länger-aktiv).
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Swift Testing | 68 Tests in elf Testsuiten bestanden, auch im Release-Modus aus einem frischen Export der Git-Dateien. Alle eingebauten Reisesätze in beiden Richtungen, mehrere Beiträge derselben Sprache, unklare Wörter, zwei konkurrierende Textvorschläge, lokales Nachrichtenformat, Stoppwörter und Zeitgrenzen. Die Audiosuite war ausgeschlossen. |
+| Watch mit 40 und 46 mm im Simulator | Beide Sprachpaare waren vollständig lesbar. Die englische Auswahl öffnete den Dolmetscher. „Ein Satz & Text“ öffnete die Einzelansicht und „Satzbuch“ zeigte die Themen. Die stumme Vorschau für den gesenkten Arm zeigte Figur, Leitung und einen vorgegebenen Mikrofonstatus ohne Gesprächsinhalte. |
+| iPhone 18 Pro Max im Simulator | Die Auswahl enthielt genau zwei Sprachpaare. „What would you recommend?“ und „Together, please.“ ergaben hintereinander „Was können Sie empfehlen?“ und „Zusammen, bitte.“. Danach ergab „Zusammen, bitte.“ wieder „Together, please.“. Bei „Hotel“ erschien eine Rückfrage. Alle Eingaben waren getippt. |
+| Start und Rückfrage auf beiden Uhrengrößen | Das Sprachpaar öffnete die Ansicht „Live übersetzen“. Bei ausgeschaltetem Ton waren „Ton“, „Länger aktiv“ und die gesperrte Starttaste sichtbar. Der Schalter zeigte auf 40 mm den Hinweis für zwei Minuten Pause und eine Stunde Höchstdauer. Die Layoutvorschau der Rückfrage enthielt getrennte Tasten und den Status „Pause“. |
+| Archiv | 0.3.0 (10) wurde für iPhone (arm64), Watch und Widget (arm64 und arm64_32) signiert. Vor dem Ausdünnen hatte die Watch-App 58.695.943 Byte. Der Archivcheck bestätigte Signaturen, Datenschutzangaben, alle 635 Originalbilder und die Prüfsumme des nur in der iPhone-App enthaltenen Modells. Die Simulatorbeispiele sind im Release ausgeblendet. |
+| Lokales Modell | Der Mac führte den Watch-Code mit der eingebundenen LFM2.5-Datei aus. Prüfsumme, Paris, Rückfrage Rom, Abbruch, Neuladen und die Wiederverwendung des vorgeladenen Modells funktionierten im Textversuch. |
+| Dienst und Webseite | Zehn Tests mit simulierten Anbietern. Lokale Dateiprüfung beider Figuren, aller drei Beispiele und 157 WebP-Dateien. |
+
+<img src="Simulator/sprachpaare-iphone.png" width="170" alt="Genau ein Eintrag pro Sprachpaar"> <img src="Simulator/en-de-iphone.png" width="170" alt="Englischer Text ergibt eine deutsche Übersetzung"> <img src="Simulator/de-en-iphone.png" width="170" alt="Deutscher Text im selben Paar ergibt eine englische Übersetzung"> <img src="Simulator/sprache-rueckfrage-iphone.png" width="170" alt="Rückfrage zum einzelnen Wort Hotel">
+
+<img src="Simulator/dolmetscher-46.png" width="183" alt="Live übersetzen im Simulator mit ausgeschaltetem Ton"> <img src="Simulator/sprache-rueckfrage-46.png" width="183" alt="Simulierte Rückfrage auf der 46-mm-Uhr"> <img src="Simulator/sprache-rueckfrage-40.png" width="146" alt="Simulierte Rückfrage auf der 40-mm-Uhr">
+
+**Offen für die echte Uhr** bleiben die Spracherkennung bei unterschiedlichen Stimmen, die zusätzliche Zeit des zweiten Erkennungsdurchgangs, Stimmenqualität, Echo, Unterbrechungen, tatsächliche Laufzeit bei gesenktem Arm, Wärme und Akkulast. Die Tests haben weder Mikrofon noch Sprachausgabe genutzt. Die Sprachdateien für freie Übersetzungen wurden im Simulator nicht geladen.
+
+## Frühere Beta
+
 **Build 9** ergänzt [Lumi Live](LIVE.md). Apple hat das Paket verarbeitet. In der privaten TestFlight-Gruppe steht 0.3.0 (9) auf **Im Test**. Build 8 bleibt als vorherige Version verfügbar. Zum Einstieg dient der [stille Gerätecheck](#stiller-gerätecheck).
 
 ## Build 9 auf dem Mac
@@ -98,7 +120,7 @@ Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/
 3. Auf der Uhr **Lumi → KI-Modell → Apple Watch** wählen. Lumi auf beiden Geräten öffnen. Auf dem iPhone die **Watch-Verbindung** einschalten und **Auf Watch installieren** wählen. Geräte beieinander lassen. Die Uhr sollte erst nach Prüfung der Daten **LFM2.5 bereit** anzeigen. Bei einem Fehler bitte zuerst die Meldung und das Uhrenmodell notieren. Der unabhängige Weg ist **Lumi → KI-Modell → Über WLAN laden → 219 MB laden**.
 4. Bei einer unterstützten arm64-Watch die iPhone-Verbindung ausschalten und **Drei Farben** ausprobieren. Erwartete Quelle ist **Watch · LFM2.5**. Unter **… → Antwortzeit** einmal nach einem Kaltstart und einmal im selben Gespräch messen.
 5. Die **Watch-Verbindung** einschalten. Auf der wachen Watch-Startseite einen Entwurf über **Frage an die Watch** empfangen, verwerfen und anschließend einen zweiten bestätigen. Auf einem unterstützten iPhone mit Apple Intelligence die Gegenrichtung über **Lumi → KI-Modell → Automatisch** testen. Quelle nach unten scrollen, falls nötig.
-6. Als Text die Restaurantfrage „Könnten wir bitte die Rechnung bekommen?“ übersetzen. Die Übersetzung als Karte speichern. Packliste öffnen, einen Punkt abhaken und nach einem Neustart kontrollieren.
+6. Unter **Übersetzen → Deutsch ↔ Englisch → Ein Satz & Text** über die Tastatur „Könnten wir bitte die Rechnung bekommen?“ übersetzen. Die Übersetzung als Karte speichern. Im selben Paar erst „Together, please.“ und dann „What would you recommend?“ eingeben. Beide Ausgaben sollten auf Deutsch sein. Bei „Hotel“ die Rückfrage prüfen. In der Packliste einen Punkt abhaken und nach einem Neustart kontrollieren.
 7. In der Galerie beide Figuren, die drei Varianten eines Gefühls und die vier Schüttelszenen ansehen. Die Reaktionen sind auch ohne Schütteln erreichbar.
 8. Die Komplikationen auf einem Testzifferblatt hinzufügen und jedes Ziel öffnen. Beim Absenken der Uhr sollten Gesprächsinhalte verschwinden.
 9. Bei ausgeschaltetem Ton auf der Uhr **Lumi → Lumi Live → Verbindung prüfen** wählen. Das gekoppelte iPhone sollte mit seinem Freigabestatus antworten. Ohne Gegenstück muss ein Hinweis erscheinen. Für diesen Schritt ist keine Sprachfreigabe erforderlich.

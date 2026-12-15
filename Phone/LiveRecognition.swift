@@ -2,44 +2,60 @@ import AVFoundation
 import Foundation
 import Speech
 
+extension RecognitionCandidate {
+    nonisolated static func finalResult(_ result: SFSpeechRecognitionResult?) -> Self? {
+        guard let result, result.isFinal else { return nil }
+        let best = result.bestTranscription
+        let text = best.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let scores = best.segments.map { Double($0.confidence) }
+        let mean = scores.isEmpty ? nil : scores.reduce(0, +) / Double(scores.count)
+        return Self(text, confidence: mean)
+    }
+}
+
 /// A recognizer exists for exactly one user utterance. No temporary file and
 /// no fallback to Apple's server-based dictation.
 @MainActor
 final class LiveRecognition {
-    let turn: UUID
-    let language: String
+    /// A recognition task may finalize before the watch even detects a pause.
+    /// The interpreter can recover from memory. Chat must never act on it.
+    struct EarlyFinal: LocalizedError {
+        var errorDescription: String? { "Die Erkennung endete zu früh. Bitte sprich den Satz erneut." }
+    }
     private let recognizer: SFSpeechRecognizer
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var recognition: SFSpeechRecognitionTask?
     private var deadline: Task<Void, Never>?
-    private var final: String?
+    private var final: RecognitionCandidate?
     private var draft = ""
     private var received = 0
     private var afterFinal = 0
     private var ended = false
     private var stopped = false
-    private let send: @MainActor (LivePacket.Event, String) -> Void
+    private let send: @MainActor (LivePacket.Event, String, RecognitionCandidate?) -> Void
 
-    init(turn: UUID, language: String, send: @escaping @MainActor (LivePacket.Event, String) -> Void) throws {
+    init(language: String, streaming: Bool,
+         send: @escaping @MainActor (LivePacket.Event, String, RecognitionCandidate?) -> Void) throws {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized,
               let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
+              recognizer.locale.language.languageCode == Locale(identifier: language).language.languageCode,
               recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             throw RelayFailure("Erlaube die lokale Spracherkennung für \(language) auf deinem iPhone.")
         }
-        self.turn = turn
         self.recognizer = recognizer
-        self.language = language
         self.send = send
         request.requiresOnDeviceRecognition = true
-        request.shouldReportPartialResults = true
+        request.shouldReportPartialResults = streaming
         request.taskHint = .dictation
-        request.contextualStrings = ["Lumi", "Packliste", "Ladekabel"]
+        if streaming { request.contextualStrings = ["Lumi", "Packliste", "Ladekabel"] }
         recognition = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let finished = result?.isFinal == true
+            let candidate = RecognitionCandidate.finalResult(result)
             let failed = error != nil || result == nil
             DispatchQueue.main.async {
-                self?.receive(text, finished: finished, failed: failed)
+                self?.receive(text, finished: finished, failed: failed, candidate: candidate)
             }
         }
         expire(after: 32)
@@ -57,7 +73,7 @@ final class LiveRecognition {
             // A short trailing gap can already be in transit at finalization.
             // If more than 320 ms followed the result, it may be a correction.
             guard afterFinal <= 32 * 320 else {
-                throw RelayFailure("Die Erkennung endete zu früh. Der Satz wurde verworfen. Bitte starte erneut.")
+                throw EarlyFinal()
             }
             return
         }
@@ -90,31 +106,32 @@ final class LiveRecognition {
         }
     }
 
-    private func receive(_ text: String, finished: Bool, failed: Bool) {
+    private func receive(_ text: String, finished: Bool, failed: Bool, candidate: RecognitionCandidate?) {
         guard !stopped, final == nil else { return }
         if text.count > 1200 {
             finish(.problem, "Bitte stelle eine kürzere Frage.")
         } else if finished {
-            final = text
-            if ended { deliver(text) }
+            guard let candidate else { finish(.empty, ""); return }
+            final = candidate
+            if ended { deliver(candidate) }
         } else if failed {
             // An empty phrase is often a cough or a tap. It isn't a command.
             if draft.isEmpty { finish(.empty, "") }
             else { finish(.problem, "Die lokale Spracherkennung wurde unterbrochen.") }
         } else if !text.isEmpty && text != draft {
             draft = text
-            send(.partial, text)
+            send(.partial, text, nil)
         }
     }
 
-    private func deliver(_ text: String) {
-        finish(text.isEmpty ? .empty : .recognized, text)
+    private func deliver(_ candidate: RecognitionCandidate) {
+        finish(.recognized, candidate.text, candidate)
     }
 
-    private func finish(_ event: LivePacket.Event, _ text: String) {
+    private func finish(_ event: LivePacket.Event, _ text: String, _ candidate: RecognitionCandidate? = nil) {
         guard !stopped else { return }
         cancel()
-        send(event, text)
+        send(event, text, candidate)
     }
 
     func cancel() {

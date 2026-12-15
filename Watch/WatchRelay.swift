@@ -27,7 +27,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         PhoneAvailability(connected: connected, allowed: allowed, modelReady: phoneModelReady)
     }
     private(set) var speechLocales: [String]?
-    @ObservationIgnored private var pending: (id: UUID, result: CheckedContinuation<String, Error>)?
+    @ObservationIgnored private var pending: (id: UUID, result: CheckedContinuation<RelayReply, Error>)?
     @ObservationIgnored private var deadline: Task<Void, Never>?
     @ObservationIgnored private var onPreview: (@MainActor (String) -> Void)?
 
@@ -123,6 +123,20 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     }
 
     func ask(_ request: RelayRequest, firstSentence: (@MainActor (String) -> Void)? = nil) async throws -> String {
+        let reply = try await exchange(request, firstSentence: firstSentence)
+        guard reply.pair == nil, !reply.text.isEmpty else { throw RelayFailure("Die Antwort war unvollständig.") }
+        return reply.text
+    }
+
+    func interpret(_ audio: Data, other: String) async throws -> BilingualTranscript {
+        let reply = try await exchange(RelayRequest(kind: .interpret, audio: audio, target: other))
+        guard let pair = reply.pair, pair.valid, pair.otherLocale == other, reply.text.isEmpty else {
+            throw RelayFailure("Das Sprachpaar stimmt nicht überein. Aktualisiere Lumi auf beiden Geräten.")
+        }
+        return pair
+    }
+
+    private func exchange(_ request: RelayRequest, firstSentence: (@MainActor (String) -> Void)? = nil) async throws -> RelayReply {
         try Task.checkCancellation()
         update()
         guard connected else {
@@ -140,7 +154,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
                 pending = (id, continuation)
                 onPreview = request.kind == .chat && !request.cloud ? firstSentence : nil
                 deadline = Task { [weak self] in
-                    let timeout = request.kind == .chat ? 45 : 25
+                    let timeout = request.kind == .chat ? 45 : request.kind == .interpret ? 35 : 25
                     do { try await Task.sleep(for: .seconds(timeout)) } catch { return }
                     self?.cancel(id, error: RelayFailure("Das iPhone braucht zu lange. Bitte erneut versuchen."))
                 }
@@ -155,7 +169,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
                         if let reason = reply.problem {
                             self?.resolve(id, .failure(RelayFailure(reason)))
                         } else {
-                            self?.resolve(id, .success(reply.text))
+                            self?.resolve(id, .success(reply))
                         }
                     }
                 } errorHandler: { @Sendable [weak self] _ in
@@ -169,7 +183,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         }
     }
 
-    private func resolve(_ id: UUID, _ result: Result<String, Error>) {
+    private func resolve(_ id: UUID, _ result: Result<RelayReply, Error>) {
         guard let current = pending, current.id == id else { return }
         deadline?.cancel()
         deadline = nil

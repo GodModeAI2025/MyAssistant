@@ -14,7 +14,8 @@ struct LumiRoot: View {
     @State private var launched = false
 
     var body: some View {
-        let awake = phase == .active && !dimmed
+        let visibility = LiveVisibility.resolve(active: phase == .active, dimmed: dimmed, background: phase == .background)
+        let awake = visibility == .awake
         ZStack {
             Color.black.ignoresSafeArea()
             if awake {
@@ -31,13 +32,20 @@ struct LumiRoot: View {
         }
         .sheet(item: $studio.sheet) { panel in
             // Keep the draft and navigation path while watchOS presents its input panel.
-            Library(studio: studio, panel: panel)
-                .privacySensitive()
-                .opacity(awake ? 1 : 0)
-                .accessibilityHidden(!awake)
+            ZStack {
+                Library(studio: studio, panel: panel)
+                    .privacySensitive()
+                    .opacity(awake ? 1 : 0)
+                    .allowsHitTesting(awake)
+                    .accessibilityHidden(!awake)
+                if panel == .voice, visibility == .lowered, studio.call.active,
+                   studio.call.canContinue(in: visibility) {
+                    DimmedLive(call: studio.call, animal: studio.animal)
+                }
+            }
         }
-        .onChange(of: awake, initial: true) {
-            studio.setForeground(awake)
+        .onChange(of: visibility, initial: true) {
+            studio.setVisibility(visibility)
             #if DEBUG
             if awake && !launched {
                 launched = true

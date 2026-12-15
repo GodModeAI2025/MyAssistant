@@ -21,7 +21,8 @@ final class Studio {
     private(set) var began = Date.now
     private(set) var elapsedAtPause = 0.0
     private(set) var playingSound = false
-    private(set) var foreground = false
+    private(set) var visibility: LiveVisibility = .background
+    var foreground: Bool { visibility == .awake }
     private(set) var reaction = 0
     private var bag: [Int] = []
     private var lastReaction = -1
@@ -77,13 +78,15 @@ final class Studio {
         call.studio = self
     }
 
-    func setForeground(_ active: Bool) {
-        foreground = active
-        if !active {
+    func setVisibility(_ value: LiveVisibility) {
+        visibility = value
+        if !foreground {
             pause()
             if sheet == .live { conversation.suspend() }
-            if sheet == .voice, call.active, call.phase != .permission {
-                call.end("Beim Absenken wurde Live beendet.")
+            if sheet == .voice, call.active, !call.canContinue(in: value),
+               value == .background || call.phase != .permission {
+                call.end(value == .background ? "Lumi wurde verlassen. Mikrofon aus." :
+                    "Arm gesenkt. Mikrofon aus. Mit „Länger aktiv“ bleibt ein lokales Gespräch offen.")
             }
         } else {
             conversation.relay.update()
@@ -91,17 +94,16 @@ final class Studio {
         adjustSensor()
     }
 
-    func chat(language: TravelLanguage? = nil, cloud: Bool = false, fromGerman: Bool = true) {
+    func chat(language: TravelLanguage? = nil, cloud: Bool = false) {
         pause()
         conversation.begin(language, cloud: cloud)
-        if language != nil && !fromGerman { conversation.swap() }
         sheet = .live
     }
 
-    func showVoice(language: TravelLanguage? = nil, fromGerman: Bool = true) {
+    func showVoice(language: TravelLanguage? = nil) {
         pause()
         conversation.relay.update()
-        call.prepare(language: language, fromGerman: fromGerman)
+        call.prepare(language: language)
         sheet = .voice
     }
 

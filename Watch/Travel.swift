@@ -13,7 +13,7 @@ struct TravelTopics: View {
                     .font(.footnote.weight(.medium))
             }
         }
-        .navigationTitle("DE ⇄ \(language.rawValue)")
+        .navigationTitle(language.shortPair)
     }
 }
 
@@ -53,14 +53,12 @@ private struct TravelConversation: View {
                 fromGerman.toggle()
                 replyingTo = nil
             } label: {
-                HStack {
-                    Image(systemName: "arrow.left.arrow.right")
-                    Text(direction).fontWeight(.semibold)
-                }
-                .foregroundStyle(Color.lagoon)
+                Label(fromGerman ? (language == .english ? "English phrases" : "Frases en español") : "Deutsche Sätze",
+                      systemImage: "book.closed")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.lagoon)
             }
-            .accessibilityLabel("Sprachen tauschen")
-            .accessibilityValue(direction)
+            .accessibilityLabel(fromGerman ? "Sätze auf \(language.title) anzeigen" : "Sätze auf Deutsch anzeigen")
             ForEach(language.phrases(for: topic, fromGerman: fromGerman, replyingTo: replyingTo)) { pair in
                 Button { shown = pair } label: {
                     Text(verbatim: pair.source)

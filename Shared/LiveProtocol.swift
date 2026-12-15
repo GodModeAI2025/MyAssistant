@@ -3,7 +3,7 @@ import Foundation
 /// Round trip for the setup screen. No session, permission request, tokens or
 /// user content. The distinct key cannot match a relay request or cancellation.
 struct LiveProbe: Codable, Sendable {
-    static let version = 1
+    static let version = 2
     let checkID: UUID
     let protocolVersion: Int
 
@@ -42,32 +42,34 @@ struct LiveReadiness: Codable, Sendable {
 /// interruption, independently for input and for generated responses.
 struct LivePacket: Codable, Sendable {
     enum Event: String, Codable, Sendable {
-        case local, openAI, input, commit, discard, interrupt, played, ping, close
-        case ready, partial, recognized, empty, onset, waiting, response, caption, output, finished, problem
+        case local, interpret, openAI, input, commit, discard, interrupt, played, ping, close
+        case ready, partial, recognized, interpreted, empty, onset, waiting, response, caption, output, finished, problem
     }
 
     let liveID: UUID
     let event: Event
     let turn: UUID?
     let text: String
+    let pair: BilingualTranscript?
     let payload: Data?
     let milliseconds: Int
     var sequence: Int = 0
 
     init(_ liveID: UUID, _ event: Event, turn: UUID? = nil, text: String = "",
-         payload: Data? = nil, milliseconds: Int = 0) {
+         payload: Data? = nil, milliseconds: Int = 0, pair: BilingualTranscript? = nil) {
         self.liveID = liveID
         self.event = event
         self.turn = turn
         self.text = text
         self.payload = payload
+        self.pair = pair
         self.milliseconds = milliseconds
     }
 
     static let languages = ["de-DE", "en-GB", "es-ES"]
     var addressedToWatch: Bool {
         switch event {
-        case .ready, .partial, .recognized, .empty, .onset, .waiting, .response, .caption,
+        case .ready, .partial, .recognized, .interpreted, .empty, .onset, .waiting, .response, .caption,
              .output, .finished, .problem: true
         default: false
         }
@@ -76,8 +78,11 @@ struct LivePacket: Codable, Sendable {
     var valid: Bool {
         guard sequence >= 0, sequence < 100_000, text.utf8.count <= 9_600,
               event == .interrupt || milliseconds == 0 else { return false }
+        if event != .interpreted && pair != nil { return false }
         if event != .input && event != .output && payload != nil { return false }
         switch event {
+        case .interpret: return turn == nil && BilingualTranscript.otherLocales.contains(text)
+        case .interpreted: return turn != nil && text.isEmpty && pair?.valid == true
         case .local: return turn == nil && Self.languages.contains(text)
         case .openAI: return turn == nil && ["bird", "squirrel"].contains(text)
         case .input, .output:
@@ -118,7 +123,7 @@ enum LiveRoute: Sendable {
 
     func allows(_ packet: LivePacket) -> Bool {
         switch packet.event {
-        case .local, .partial, .recognized, .commit, .empty: return self == .local
+        case .local, .interpret, .partial, .recognized, .interpreted, .commit, .empty: return self == .local
         case .openAI, .onset, .waiting, .response, .caption, .output, .finished, .played,
              .interrupt: return self == .openAI
         default: return true

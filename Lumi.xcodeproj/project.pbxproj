@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		031B8650F01A45D4D98F8B90 /* Relay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F8443ABF7111B125893A6E8 /* Relay.swift */; };
+		078982AE71F214D8B59A2FC7 /* BilingualTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66107DDBBBCEF7AEBB6C6AC2 /* BilingualTranscript.swift */; };
 		138B2068C8B2A88054DCC2AA /* Lumi.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B860DC41FCF350889B4EF1F1 /* Lumi.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		13BDC97025262E4A075CC121 /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCC968FA207975025481AA9 /* Conversation.swift */; };
 		162A4C430D6C7573F63C4FA5 /* PhoneRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8AD2F4E6F061D1346BB90A1 /* PhoneRelay.swift */; };
@@ -36,11 +37,13 @@
 		5E9551820F4B94E07D959969 /* LiveProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8466C32632C42A735EE53EE5 /* LiveProtocol.swift */; };
 		650BA66BF9A910B2A9271067 /* NobodyWho in Frameworks */ = {isa = PBXBuildFile; productRef = 01D1BEB3685F613C9B3808FA /* NobodyWho */; };
 		6AC8EC83C392D5B41FBF0F93 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5C120FC65AFC4B30D8FF38 /* VoiceCapture.swift */; };
+		6C042B3A075A31BD1ED5C371 /* LiveLifetime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB10422676E9A57FB1EB51F /* LiveLifetime.swift */; };
 		740A967EF22BF0B871382BB8 /* WatchAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E6DC88DF369E6833FC51004 /* WatchAssistant.swift */; };
 		75AD554D7DA829F4903858BC /* Expression.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878C488BB1CC3B088969ED36 /* Expression.swift */; };
 		75E2EAE9582D47D6BF1BA3B3 /* PackingEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E0C09D845470F61AE1BA605 /* PackingEditor.swift */; };
 		77C0EAD4DBD0FFB6DE353AB6 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289E80255646D7DA0ECF6FFB /* Library.swift */; };
 		78094A42AC3738A52BFAE7C6 /* Phrasebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060CD2F73D20416443F39F6A /* Phrasebook.swift */; };
+		7BEB2D2A6814E3584AE2077A /* LiveLifetime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB10422676E9A57FB1EB51F /* LiveLifetime.swift */; };
 		7E292EB6B5CFD8C7242DDF91 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 791D20689BFFB2CC40B72A07 /* WatchRelay.swift */; };
 		86DC1EE249104D7BFAB4BD74 /* LiveGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501CF123FBDBE1DB8C46F908 /* LiveGate.swift */; };
 		96CFA96A06F167816F436D2F /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28ACF5D3AF436405F3C077CB /* Session.swift */; };
@@ -75,9 +78,11 @@
 		D62DE85B674BA94328573330 /* NobodyWho-EUPL-1.2.txt in Resources */ = {isa = PBXBuildFile; fileRef = 932738C057A6E07AE85476DB /* NobodyWho-EUPL-1.2.txt */; };
 		D73CED10CE769B09BB330189 /* ModelProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = A767862F86D58473543981DA /* ModelProgress.swift */; };
 		E11F0675942512EF08DB0DE0 /* RealtimeConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7621CB4F61AC69503B3DDE55 /* RealtimeConnection.swift */; };
+		E26F3D6DE2D23AA3B63CE171 /* LiveUtterance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92F2D427EDF947F608D59C19 /* LiveUtterance.swift */; };
 		E2F375692AF2D6DF2D83BB3B /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA97E13BBCF6B28C6CE654E /* Studio.swift */; };
 		E499F91BDC995F5EF0BE18FD /* Dialogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A69A7197A454FE7579E86DB3 /* Dialogue.swift */; };
 		E7100503EC107905EC2D2AD8 /* LiveProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8466C32632C42A735EE53EE5 /* LiveProtocol.swift */; };
+		EF79F7C61A8D6020A13E848A /* BilingualTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66107DDBBBCEF7AEBB6C6AC2 /* BilingualTranscript.swift */; };
 		F276C8317A5283A611292424 /* LFM-1.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = E2A52CAD2C8D180984A3070F /* LFM-1.0.txt */; };
 /* End PBXBuildFile section */
 
@@ -142,6 +147,7 @@
 		57689FED106E968A175BE433 /* LivePhrasing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePhrasing.swift; sourceTree = "<group>"; };
 		592522E03D8623AD49AA192D /* VoiceCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCall.swift; sourceTree = "<group>"; };
 		6092992F1496A5E24026A780 /* Shake */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Shake; path = Resources/Shake; sourceTree = SOURCE_ROOT; };
+		66107DDBBBCEF7AEBB6C6AC2 /* BilingualTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BilingualTranscript.swift; sourceTree = "<group>"; };
 		666AE891B85983A252CD6F42 /* OnDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDevice.swift; sourceTree = "<group>"; };
 		67E052428965E0050860DA03 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6A4C4A741950843FF6122712 /* LiveChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveChannel.swift; sourceTree = "<group>"; };
@@ -158,6 +164,7 @@
 		8466C32632C42A735EE53EE5 /* LiveProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveProtocol.swift; sourceTree = "<group>"; };
 		878C488BB1CC3B088969ED36 /* Expression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Expression.swift; sourceTree = "<group>"; };
 		8E0C09D845470F61AE1BA605 /* PackingEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackingEditor.swift; sourceTree = "<group>"; };
+		92F2D427EDF947F608D59C19 /* LiveUtterance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveUtterance.swift; sourceTree = "<group>"; };
 		932738C057A6E07AE85476DB /* NobodyWho-EUPL-1.2.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "NobodyWho-EUPL-1.2.txt"; sourceTree = "<group>"; };
 		944784FD1A1755142F29F5BE /* LumiPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LumiPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9490A1CDA12653EE7EB6F0FC /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
@@ -175,6 +182,7 @@
 		BB43D970DD420671093715BF /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
 		C15BDC80DDF9D56D81437156 /* PhoneLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLive.swift; sourceTree = "<group>"; };
 		CA76DA9A192005A1503BE3A3 /* NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE.txt; sourceTree = "<group>"; };
+		CFB10422676E9A57FB1EB51F /* LiveLifetime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveLifetime.swift; sourceTree = "<group>"; };
 		D325838AE1F00E50FBC2EE27 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D92D8033AD52AE08A841ECBB /* LiveRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRecognition.swift; sourceTree = "<group>"; };
 		DDAEC76C3F5B1B5E772A8106 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
@@ -198,7 +206,9 @@
 			isa = PBXGroup;
 			children = (
 				4979DF0F17051133BBD74324 /* AnimationGallery.swift */,
+				66107DDBBBCEF7AEBB6C6AC2 /* BilingualTranscript.swift */,
 				6A4C4A741950843FF6122712 /* LiveChannel.swift */,
+				CFB10422676E9A57FB1EB51F /* LiveLifetime.swift */,
 				8466C32632C42A735EE53EE5 /* LiveProtocol.swift */,
 				ADDC6534EA7E10815966A919 /* ModelPackage.swift */,
 				A767862F86D58473543981DA /* ModelProgress.swift */,
@@ -235,6 +245,7 @@
 				D325838AE1F00E50FBC2EE27 /* Assets.xcassets */,
 				487ED4884359E16F775C5278 /* CloudSettings.swift */,
 				D92D8033AD52AE08A841ECBB /* LiveRecognition.swift */,
+				92F2D427EDF947F608D59C19 /* LiveUtterance.swift */,
 				738D732F83E825BAF7401276 /* LumiPhoneApp.swift */,
 				666AE891B85983A252CD6F42 /* OnDevice.swift */,
 				C15BDC80DDF9D56D81437156 /* PhoneLive.swift */,
@@ -464,12 +475,14 @@
 			files = (
 				9A734BB3EBAFFCE8EC514460 /* AnimationGallery.swift in Sources */,
 				333B3EC148EB08C846348AD5 /* Avatar.swift in Sources */,
+				078982AE71F214D8B59A2FC7 /* BilingualTranscript.swift in Sources */,
 				13BDC97025262E4A075CC121 /* Conversation.swift in Sources */,
 				E499F91BDC995F5EF0BE18FD /* Dialogue.swift in Sources */,
 				4FFE5A5537015DD45623764C /* Expression.swift in Sources */,
 				77C0EAD4DBD0FFB6DE353AB6 /* Library.swift in Sources */,
 				28D9289E5A708DF4D39CD516 /* LiveChannel.swift in Sources */,
 				86DC1EE249104D7BFAB4BD74 /* LiveGate.swift in Sources */,
+				7BEB2D2A6814E3584AE2077A /* LiveLifetime.swift in Sources */,
 				31BD4C0B3AB268A738CE88DA /* LivePhrasing.swift in Sources */,
 				E7100503EC107905EC2D2AD8 /* LiveProtocol.swift in Sources */,
 				CF4B180E5D9CA41B5625EBC6 /* LiveRoom.swift in Sources */,
@@ -504,13 +517,16 @@
 			files = (
 				D10C73A9AD30522B7898E879 /* AnimationGallery.swift in Sources */,
 				BF3A54250D7B55737A7AC6F6 /* Avatar.swift in Sources */,
+				EF79F7C61A8D6020A13E848A /* BilingualTranscript.swift in Sources */,
 				AEFE1B73276F7E482318AA57 /* CloudSettings.swift in Sources */,
 				348323A56961234FDBF981CB /* Dialogue.swift in Sources */,
 				75AD554D7DA829F4903858BC /* Expression.swift in Sources */,
 				2B097F0A5A49DE21724DB6C5 /* LiveChannel.swift in Sources */,
+				6C042B3A075A31BD1ED5C371 /* LiveLifetime.swift in Sources */,
 				53D85D9B9AF4AA96BF38D416 /* LivePhrasing.swift in Sources */,
 				5E9551820F4B94E07D959969 /* LiveProtocol.swift in Sources */,
 				33B348AA8422D1BD4ABDE29A /* LiveRecognition.swift in Sources */,
+				E26F3D6DE2D23AA3B63CE171 /* LiveUtterance.swift in Sources */,
 				B067A53F5A1FB534E1A40E20 /* LumiPhoneApp.swift in Sources */,
 				1EF3A06F3A1CBB233B0E06F9 /* ModelPackage.swift in Sources */,
 				5DA78CF12812A9BCC81D751A /* ModelProgress.swift in Sources */,
@@ -635,7 +651,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -706,7 +722,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

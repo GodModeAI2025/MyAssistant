@@ -19,6 +19,6 @@ swiftc -swift-version 5 -parse-as-library -module-name NobodyWho -emit-module \
 swiftc -O -swift-version 6 -parse-as-library -I "$headers" -I "$out" -L "$out" \
     -lnobodywho_mapped -lc++ -framework Accelerate -framework Foundation \
     -framework Metal -framework MetalKit -framework Security -framework CoreML \
-    "$out/NobodyWho.o" Core/ReplyText.swift Watch/WatchModel.swift Shared/Relay.swift Shared/ModelPackage.swift \
+    "$out/NobodyWho.o" Core/ReplyText.swift Watch/WatchModel.swift Shared/BilingualTranscript.swift Shared/Relay.swift Shared/ModelPackage.swift \
     Tools/CheckModel.swift -o "$out/LumiModelCheck"
 "$out/LumiModelCheck" "$@"

@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 import Observation
 
 /// Relative times for the most recent turn. No text, audio, telemetry or disk writes.
@@ -46,7 +45,13 @@ final class Conversation {
     private(set) var dialogueTurns = 0
     private(set) var language: TravelLanguage?
     private(set) var fromGerman = true
-    var detectTypedLanguage = true
+    private(set) var choices: BilingualTranscript?
+    var recordingProblem: String? {
+        if let message = relay.recordingProblem(language: "de-DE") { return message }
+        guard let language else { return nil }
+        guard relay.supportsLive else { return "Aktualisiere Lumi auf beiden Geräten." }
+        return relay.recordingProblem(language: language.localeID)
+    }
     private(set) var cloud = false
     private static var preferredDevice: AnswerDevice {
         AnswerDevice(rawValue: UserDefaults.standard.string(forKey: "chat.device") ?? "") ?? .watch
@@ -94,7 +99,8 @@ final class Conversation {
     var status: String {
         switch phase {
         case .ready:
-            if language != nil || answer.isEmpty { return direction }
+            if let language { return pair?.direction ?? language.shortPair }
+            if answer.isEmpty { return direction }
             return origin == WatchWeights.route ? "LFM2.5" : origin
         case .starting: return "Mikrofon"
         case .listening: return "Höre zu"
@@ -173,6 +179,7 @@ final class Conversation {
         speech.stop()
         relay.cancel()
         preview = nil
+        choices = nil
         remainder = ""
         wordStart = nil
         level = 0
@@ -201,13 +208,6 @@ final class Conversation {
         responseKind = .idle
     }
 
-    func swap() {
-        guard language != nil else { return }
-        stop()
-        clearDisplay()
-        fromGerman.toggle()
-    }
-
     func startDialogue() {
         guard !cloud, studio?.audible == true else { return }
         dialogueTurns = 4
@@ -218,7 +218,7 @@ final class Conversation {
         guard studio?.foreground == true, studio?.sheet == .live else { return }
         stop(keepDialogue: true)
         relay.update()
-        if let reason = relay.recordingProblem(language: inputLocale) {
+        if let reason = recordingProblem {
             fail(reason)
             return
         }
@@ -255,7 +255,23 @@ final class Conversation {
         work = Task { [weak self] in
             guard let self else { return }
             do {
-                let text = try await relay.ask(RelayRequest(kind: .transcribe, audio: audio, source: inputLocale))
+                if let language {
+                    let variants = try await relay.interpret(audio, other: language.localeID)
+                    guard turn == id, !Task.isCancelled else { return }
+                    if let elapsed = timing?.elapsed { timing?.transcript = elapsed }
+                    work = nil
+                    guard let detected = variants.source(known: { language.knownPhrase($0, fromGerman: $1) != nil }),
+                          let text = variants[detected] else {
+                        choices = variants
+                        phase = .choosingLanguage
+                        animate(.idle)
+                        return
+                    }
+                    fromGerman = detected == .german
+                    submit(text, fixedDirection: true, spoken: true)
+                    return
+                }
+                let text = try await relay.ask(RelayRequest(kind: .transcribe, audio: audio, source: "de-DE"))
                 guard turn == id, !Task.isCancelled else { return }
                 if let elapsed = timing?.elapsed { timing?.transcript = elapsed }
                 work = nil
@@ -267,21 +283,22 @@ final class Conversation {
     }
 
     func useGerman(_ german: Bool) {
+        guard phase == .choosingLanguage, let language else { return }
+        let source: BilingualTranscript.Source = german ? .german : .foreign
+        let text: String
+        if let choices {
+            guard choices.otherLocale == language.localeID, let selected = choices[source] else {
+                fail("Bitte sprich den Satz noch einmal.")
+                return
+            }
+            text = selected
+        } else {
+            text = prompt
+        }
         fromGerman = german
-        submit(prompt, fixedDirection: true)
-    }
-
-    private func detectedDirection(_ text: String, language: TravelLanguage) -> Bool? {
-        if language.knownPhrase(text, fromGerman: true) != nil { return true }
-        if language.knownPhrase(text, fromGerman: false) != nil { return false }
-        guard text.filter(\.isLetter).count >= 8 else { return nil }
-        let recognizer = NLLanguageRecognizer()
-        let foreign: NLLanguage = language == .english ? .english : .spanish
-        recognizer.processString(text)
-        let scores = recognizer.languageHypotheses(withMaximum: 2)
-        if (scores[.german] ?? 0) >= 0.80 { return true }
-        if (scores[foreign] ?? 0) >= 0.80 { return false }
-        return nil
+        // Time spent waiting for a tap is not a recognition latency.
+        if choices != nil { timing = nil }
+        submit(text, fixedDirection: true, spoken: choices != nil)
     }
 
     func submit(_ input: String, fixedDirection: Bool = false, spoken: Bool = false) {
@@ -290,7 +307,11 @@ final class Conversation {
         guard !text.isEmpty else { return }
         stop(keepDialogue: spoken)
         if !spoken { timing = TurnTiming(spoken: false) }
-        if spoken && dialogueTurns > 0 && ["stopp", "stop", "gespräch beenden", "schluss", "parar", "terminar"].contains(
+        if spoken && dialogueTurns > 0 && language != nil && LivePhrasing.endsInterpretation(text) {
+            stop()
+            return
+        }
+        if language == nil && spoken && dialogueTurns > 0 && ["stopp", "stop", "gespräch beenden", "schluss", "parar", "terminar"].contains(
             text.lowercased().trimmingCharacters(in: .punctuationCharacters)
         ) {
             stop()
@@ -301,13 +322,14 @@ final class Conversation {
         prompt = text
         let request: RelayRequest
         if let language {
-            if detectTypedLanguage && !fixedDirection {
-                guard let detected = detectedDirection(text, language: language) else {
+            if !fixedDirection {
+                let sentence = BilingualTranscript.typed(text, other: language.localeID)
+                guard let detected = sentence.source(known: { language.knownPhrase($0, fromGerman: $1) != nil }) else {
                     phase = .choosingLanguage
                     animate(.listen)
                     return
                 }
-                fromGerman = detected
+                fromGerman = detected == .german
             }
             if let local = language.knownPhrase(text, fromGerman: fromGerman) {
                 complete(local.translated, via: "Watch", pair: local, reaction: .read)
@@ -515,7 +537,6 @@ final class Conversation {
             do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
             guard let self, self.turn == id, self.phase == .ready, self.studio?.foreground == true,
                   self.studio?.sheet == .live, self.dialogueTurns > 0 else { return }
-            if self.language != nil { self.fromGerman.toggle() }
             self.record()
         }
     }

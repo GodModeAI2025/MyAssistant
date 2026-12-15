@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    CURRENT_PROJECT_VERSION: "9"
+    CURRENT_PROJECT_VERSION: "10"
     MARKETING_VERSION: "0.3.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
@@ -113,7 +113,7 @@ targets:
         WKApplication: true
         WKRunsIndependentlyOfCompanionApp: true
         WKCompanionAppBundleIdentifier: de.lumi.studio
-        NSMicrophoneUsageDescription: Nach deinem Start hört Lumi für einen Satz oder im Live-Gespräch zu. Dein iPhone erkennt die Sprache lokal. Nur bei „Mit OpenAI starten“ sendet es den Ton an OpenAI.
+        NSMicrophoneUsageDescription: Lumi hört nach deinem Start für einen Satz oder im Gespräch zu. Mit „Länger aktiv“ bleibt das Mikrofon bei gesenktem Arm an. Dein iPhone erkennt Sprache lokal. Nur „Mit OpenAI starten“ sendet Ton an OpenAI.
         NSMotionUsageDescription: Auf Wunsch reagiert Lumi auf kräftiges Schütteln, solange diese Ansicht geöffnet ist.
         CFBundleURLTypes:
           - CFBundleURLName: de.lumi.studio.talk

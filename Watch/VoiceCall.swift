@@ -4,7 +4,7 @@ import Observation
 
 @MainActor @Observable
 final class VoiceCall {
-    enum Phase { case off, permission, connecting, listening, hearing, transcribing, thinking, speaking }
+    enum Phase { case off, permission, connecting, listening, hearing, transcribing, choosingLanguage, thinking, speaking }
 
     @ObservationIgnored weak var studio: Studio?
     @ObservationIgnored private let sound = LiveSound()
@@ -29,6 +29,9 @@ final class VoiceCall {
     @ObservationIgnored private var finalized = false
     @ObservationIgnored private var started = ContinuousClock.now
     @ObservationIgnored private var lastActivity = ContinuousClock.now
+    @ObservationIgnored private var lastExchange = ContinuousClock.now
+    private(set) var keepListening = false
+    private(set) var choices: BilingualTranscript?
     @ObservationIgnored private var lastInput = ContinuousClock.now
     @ObservationIgnored private var preference = 0
     @ObservationIgnored private var pause = 680
@@ -52,13 +55,16 @@ final class VoiceCall {
     private(set) var variant = 0
     private(set) var scene: Performance?
     private(set) var language: TravelLanguage?
-    private(set) var fromGerman = true
+    private var fromGerman = true
 
     var active: Bool { phase != .off }
     var connecting: Bool { phase == .permission || phase == .connecting }
-    var microphoneActive: Bool { active && !connecting && !muted && (echoControl || phase != .speaking) }
+    var microphoneActive: Bool { active && !connecting && !muted && choices == nil && (echoControl || phase != .speaking) }
+    func canContinue(in visibility: LiveVisibility) -> Bool {
+        visibility.permits(route, optedIn: keepListening, connected: active && !connecting)
+    }
     var responseActive: Bool { phase == .thinking || phase == .speaking || phase == .transcribing || scene != nil }
-    var incomingLanguage: String { fromGerman ? "de-DE" : language?.localeID ?? "de-DE" }
+    private var incomingLanguage: String { fromGerman ? "de-DE" : language?.localeID ?? "de-DE" }
     private var outgoingLanguage: String { fromGerman ? language?.localeID ?? "de-DE" : "de-DE" }
     var direction: String? {
         guard let language else { return nil }
@@ -66,14 +72,15 @@ final class VoiceCall {
     }
     var label: String {
         switch phase {
-        case .off: return "Lumi Live"
+        case .off: return language?.shortPair ?? "Lumi Live"
         case .permission: return "Mikrofon"
         case .connecting: return "Verbinde"
-        case .listening: return muted ? "Stumm" : direction ?? "Höre zu"
-        case .hearing: return direction ?? "Ganz Ohr"
+        case .listening: return muted ? "Stumm" : language?.shortPair ?? "Höre zu"
+        case .hearing: return language?.shortPair ?? "Ganz Ohr"
         case .transcribing: return "Erkenne"
         case .thinking: return language != nil ? "Übersetze" : "Überlege"
-        case .speaking: return "Spreche"
+        case .choosingLanguage: return "Sprache?"
+        case .speaking: return direction ?? "Spreche"
         }
     }
 
@@ -103,19 +110,14 @@ final class VoiceCall {
             : "Befehle sind bereit. Freie Fragen brauchen ein iPhone mit Apple Intelligence."
     }
 
-    func prepare(language: TravelLanguage?, fromGerman: Bool = true) {
+    func prepare(language: TravelLanguage?) {
         end()
         self.language = language
-        self.fromGerman = fromGerman
+        self.fromGerman = true
         issue = nil
         lastOutput = nil
         timing = nil
         source = ""
-    }
-
-    func swap() {
-        guard !active, language != nil else { return }
-        fromGerman.toggle()
     }
 
     func reason(_ choice: LiveRoute) -> String? {
@@ -128,13 +130,13 @@ final class VoiceCall {
             if language != nil { return "Für den Dolmetscher verwende Live lokal." }
             if !link.openAIEnabled { return "Richte OpenAI Live in Lumi auf dem iPhone ein." }
         } else {
-            if let reason = link.recordingProblem(language: incomingLanguage) { return reason }
-            if language != nil, let reason = link.recordingProblem(language: outgoingLanguage) { return reason }
+            if let reason = link.recordingProblem(language: "de-DE") { return reason }
+            if let language, let reason = link.recordingProblem(language: language.localeID) { return reason }
         }
         return studio.audible ? nil : "Schalte für Live den Ton ein."
     }
 
-    func start(_ choice: LiveRoute) {
+    func start(_ choice: LiveRoute, keepListening: Bool = false) {
         guard let studio, studio.foreground, studio.sheet == .voice, !active else { return }
         let link = studio.conversation.relay
         link.update()
@@ -146,6 +148,7 @@ final class VoiceCall {
         lastOutput = nil
         devices = studio.conversation.device
         route = choice
+        self.keepListening = choice == .local && keepListening
         source = choice == .openAI ? "OpenAI" : language != nil ? "Lokal" : devices.name
         preference = UserDefaults.standard.integer(forKey: "speech.pause")
         phase = .permission
@@ -181,12 +184,13 @@ final class VoiceCall {
                 self.watchdog(heartbeat: tick.isMultiple(of: 3))
             }
         }
-        if route == .local { transport.post(.local, text: incomingLanguage) }
-        else { transport.post(.openAI, text: studio.animal.rawValue) }
+        if route == .openAI { transport.post(.openAI, text: studio.animal.rawValue) }
+        else if let language { transport.post(.interpret, text: language.localeID) }
+        else { transport.post(.local, text: "de-DE") }
     }
 
     private func watchdog(heartbeat: Bool) {
-        guard let studio, studio.foreground, studio.audible, studio.sheet == .voice else { end(); return }
+        guard let studio, canContinue(in: studio.visibility), studio.audible, studio.sheet == .voice else { end(); return }
         let link = studio.conversation.relay
         guard channel?.healthy == true, link.availability.maySend, route == .local || link.openAIEnabled else {
             end("Die Verbindung wurde beendet. Öffne Lumi auf dem iPhone.")
@@ -198,20 +202,21 @@ final class VoiceCall {
         }
         let elapsed = started.duration(to: .now)
         let idle = lastActivity.duration(to: .now)
-        if elapsed >= .seconds(600) { end("Zehn Minuten sind vorbei. Du kannst neu starten."); return }
+        if elapsed >= route.maximumDuration { end(route.timeLimitMessage); return }
         if connecting && elapsed > .seconds(route == .local ? 9 : 22) {
             end("Keine Verbindung. Öffne Lumi auf dem iPhone und starte erneut.")
             return
         }
-        if !connecting && lastInput.duration(to: .now) > .seconds(4) && !muted {
+        if !connecting && lastInput.duration(to: .now) > .seconds(4) && !muted && choices == nil {
             end("Das Mikrofon liefert gerade kein Signal. Bitte starte erneut.")
             return
         }
-        if phase == .listening && idle >= .seconds(30) {
-            end("Nach 30 Sekunden Pause ist das Mikrofon aus.")
-            return
-        }
-        if (phase == .transcribing && idle > .seconds(8)) || idle > .seconds(60) {
+        if phase == .listening || phase == .choosingLanguage {
+            if lastExchange.duration(to: .now) >= route.silenceLimit(longer: keepListening) {
+                end(keepListening ? "Zwei Minuten Pause. Mikrofon aus." : "30 Sekunden Pause. Mikrofon aus.")
+                return
+            }
+        } else if (phase == .transcribing && idle > .seconds(language == nil ? 8 : 14)) || idle > .seconds(60) {
             end("Die Antwort dauert zu lange. Bitte starte erneut.")
             return
         }
@@ -239,8 +244,9 @@ final class VoiceCall {
         pose = value
     }
 
-    private func listen() {
+    private func listen(renew: Bool = true) {
         guard active else { return }
+        if renew { lastExchange = .now }
         lastActivity = .now
         phase = .listening
         animate(muted ? .idle : .listen)
@@ -249,7 +255,7 @@ final class VoiceCall {
 
     private func observe(_ frame: Data, power: Double) {
         lastInput = .now
-        guard !muted, !connecting, active else { return }
+        guard !muted, !connecting, active, choices == nil else { return }
         if sound.outputPlaying && !echoControl {
             gateHold = 4
             gate.clear()
@@ -257,7 +263,7 @@ final class VoiceCall {
             return
         }
         if gateHold > 0 { gateHold -= 1; return }
-        if phase == .hearing || phase == .listening {
+        if (phase == .hearing || phase == .listening) && studio?.foreground == true {
             let next = min(1, max(0, (power + 54) / 44))
             if abs(next - level) > 0.035 { level = level * 0.42 + next * 0.58 }
         }
@@ -276,7 +282,8 @@ final class VoiceCall {
             let id = UUID()
             turn = id
             phase = .hearing
-            pause = LivePhrasing.pauseMilliseconds("", preference: preference)
+            pause = language == nil ? LivePhrasing.pauseMilliseconds("", preference: preference)
+                : LivePhrasing.interpreterPause(preference: preference)
             animate(.listen)
             if language == nil, let link = studio?.conversation.relay, link.installer.ready,
                routing.resolve(devices, phone: link.availability) == .watch {
@@ -291,7 +298,7 @@ final class VoiceCall {
             return
         }
         if let packet = event.send {
-            channel?.post(.input, turn: turn, text: incomingLanguage, payload: packet)
+            channel?.post(.input, turn: turn, text: language?.localeID ?? "de-DE", payload: packet)
             lastActivity = .now
         }
         if event.ends, active {
@@ -308,14 +315,36 @@ final class VoiceCall {
         switch packet.event {
         case .ready: beginSound()
         case .problem: end(packet.text)
-        case .partial where packet.turn == turn && phase == .hearing:
+        case .partial where language == nil && packet.turn == turn && phase == .hearing:
             inputText = packet.text
             pause = LivePhrasing.pauseMilliseconds(inputText, preference: preference)
         case .empty where packet.turn == turn:
             gate.clear()
             cancelTurn()
-            listen()
-        case .recognized where packet.turn == turn && phase == .transcribing:
+            if language != nil { reply = "Bitte noch einmal." }
+            listen(renew: false)
+        case .interpreted where packet.turn == turn && phase == .transcribing:
+            guard let language, let pair = packet.pair, pair.otherLocale == language.localeID else {
+                end("Das Sprachpaar stimmt nicht überein. Starte Live erneut.")
+                return
+            }
+            if let elapsed = timing?.elapsed { timing?.transcript = elapsed }
+            if [pair.german, pair.foreign].compactMap({ $0?.text }).contains(where: LivePhrasing.endsInterpretation) {
+                end("Gespräch beendet. Mikrofon aus.")
+                return
+            }
+            if let detected = pair.source(known: { language.knownPhrase($0, fromGerman: $1) != nil }) {
+                interpret(pair, source: detected)
+            } else {
+                gate.clear()
+                buffer = Data()
+                sound.muteInput(true)
+                choices = pair
+                lastExchange = .now
+                phase = .choosingLanguage
+                animate(.idle)
+            }
+        case .recognized where language == nil && packet.turn == turn && phase == .transcribing:
             guard let id = turn else { return }
             if LivePhrasing.endsSession(packet.text) { end("Gespräch beendet."); return }
             if let elapsed = timing?.elapsed { timing?.transcript = elapsed }
@@ -373,6 +402,28 @@ final class VoiceCall {
             }
         default: break
         }
+    }
+
+    func choose(_ source: BilingualTranscript.Source?) {
+        guard phase == .choosingLanguage, let pair = choices, studio?.foreground == true else { return }
+        choices = nil
+        lastInput = .now
+        sound.muteInput(muted)
+        timing = nil
+        guard let source, pair[source] != nil else {
+            cancelTurn()
+            listen()
+            return
+        }
+        interpret(pair, source: source)
+    }
+
+    private func interpret(_ pair: BilingualTranscript, source: BilingualTranscript.Source) {
+        guard let id = turn, let text = pair[source], pair.otherLocale == language?.localeID else { return }
+        fromGerman = source == .german
+        inputText = text
+        lastActivity = .now
+        respond(to: text, id: id)
     }
 
     private func respond(to text: String, id: UUID) {
@@ -519,7 +570,6 @@ final class VoiceCall {
             history = Array((history + pendingHistory).suffix(devices == .watch ? 4 : 8))
             pendingHistory = []
         }
-        if language != nil { fromGerman.toggle() }
         turn = nil
         finalized = false
         rendering = false
@@ -528,7 +578,8 @@ final class VoiceCall {
     }
 
     func toggleMute() {
-        guard active, !connecting else { return }
+        guard active, !connecting, choices == nil else { return }
+        lastExchange = .now
         muted.toggle()
         sound.muteInput(muted)
         gate.clear()
@@ -599,6 +650,8 @@ final class VoiceCall {
             model = WatchModel()
             Task { await previous.release() }
         }
+        choices = nil
+        keepListening = false
         gate = LiveGate()
         gateHold = 0
         buffer = Data()
@@ -618,7 +671,7 @@ final class VoiceCall {
 
     #if DEBUG && targetEnvironment(simulator)
     /// Preview only. No session identifier, permission request, input or output.
-    static func layoutSample(speaking: Bool) -> VoiceCall {
+    static func layoutSample(speaking: Bool, ambiguous: Bool = false) -> VoiceCall {
         let call = VoiceCall()
         call.echoControl = true
         call.phase = speaking ? .speaking : .hearing
@@ -626,6 +679,12 @@ final class VoiceCall {
         call.inputText = "Was muss ich noch für London einpacken?"
         call.reply = speaking ? "Dein Ladekabel und der Adapter fehlen noch." : ""
         call.level = 0.6
+        if ambiguous {
+            call.language = .english
+            call.phase = .choosingLanguage
+            call.choices = .typed("Hotel", other: "en-GB")
+            call.level = 0
+        }
         return call
     }
     #endif

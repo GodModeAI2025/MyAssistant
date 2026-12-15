@@ -6,6 +6,9 @@ enum TravelLanguage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var pairName: String { "Deutsch ↔ \(title)" }
+    var shortPair: String { "DE ↔ \(rawValue)" }
+
     var title: String {
         switch self {
         case .english: "Englisch"

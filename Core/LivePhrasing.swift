@@ -16,8 +16,18 @@ enum LivePhrasing {
         text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
+    // In the interpreter there is no trustworthy partial text before the
+    // second language is checked. Respect the user's setting without a draft.
+    static func interpreterPause(preference: Int) -> Int {
+        switch preference {
+        case -1: 360
+        case 1: 920
+        default: 520
+        }
+    }
+
     static func pauseMilliseconds(_ draft: String, preference: Int) -> Int {
-        let baseline = preference == -1 ? 360 : preference == 1 ? 920 : 520
+        let baseline = interpreterPause(preference: preference)
         let phrase = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let last = tokens(phrase).last else { return max(680, baseline) }
         if endsSession(phrase) { return min(baseline, 400) }
@@ -28,6 +38,12 @@ enum LivePhrasing {
             return max(320, baseline - 120)
         }
         return baseline
+    }
+
+    /// "Stop" can itself be the sentence someone wants translated.
+    static func endsInterpretation(_ final: String) -> Bool {
+        let words = tokens(final)
+        return words.contains("lumi") && endsSession(final)
     }
 
     static func endsSession(_ final: String) -> Bool {

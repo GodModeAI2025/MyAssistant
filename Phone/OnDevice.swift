@@ -66,7 +66,14 @@ final class OnDevice {
         switch request.kind {
         case .transcribe:
             guard let audio = request.audio else { throw RelayFailure("Die Aufnahme fehlt.") }
-            result = try await transcribe(audio, locale: request.source)
+            let url = try recordingFile(audio)
+            defer { try? FileManager.default.removeItem(at: url) }
+            guard let transcript = try await transcribe(url, locale: request.source) else {
+                throw RelayFailure("Ich konnte die Aufnahme lokal nicht verstehen.")
+            }
+            result = transcript.text
+        case .interpret:
+            throw RelayFailure("Bitte öffne den Dolmetscher.")
         case .translate, .chat:
             let text = request.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { throw RelayFailure("Bitte gib einen Satz ein.") }
@@ -92,17 +99,27 @@ final class OnDevice {
 
     private static func recognizer(for locale: String) -> SFSpeechRecognizer? {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)),
+              recognizer.locale.language.languageCode == Locale(identifier: locale).language.languageCode,
               recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return nil }
         return recognizer
     }
 
-    private func transcribe(_ audio: Data, locale: String) async throws -> String {
-        guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
-            throw RelayFailure("Erlaube die Spracherkennung in Lumi auf dem iPhone.")
+    func interpret(_ request: RelayRequest) async throws -> BilingualTranscript {
+        try Task.checkCancellation()
+        guard request.kind == .interpret, request.valid, let audio = request.audio else {
+            throw RelayFailure("Für das Sprachpaar fehlt die Aufnahme.")
         }
-        guard let recognizer = Self.recognizer(for: locale) else {
-            throw RelayFailure("Die lokale Spracherkennung für diese Sprache ist auf dem iPhone nicht verfügbar.")
-        }
+        let url = try recordingFile(audio)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let german = try await transcribe(url, locale: request.source)
+        let foreign = try await transcribe(url, locale: request.target)
+        try Task.checkCancellation()
+        let pair = BilingualTranscript(otherLocale: request.target, german: german, foreign: foreign)
+        guard pair.valid else { throw RelayFailure("Bitte sprich den Satz noch einmal.") }
+        return pair
+    }
+
+    private func recordingFile(_ audio: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: UUID().uuidString).appendingPathExtension("m4a")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -110,6 +127,17 @@ final class OnDevice {
             try audio.write(to: url, options: [.atomic, .completeFileProtection])
         } catch {
             throw RelayFailure("Das iPhone konnte die Aufnahme nicht bereitstellen.")
+        }
+        return url
+    }
+
+    private func transcribe(_ url: URL, locale: String) async throws -> RecognitionCandidate? {
+        try Task.checkCancellation()
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+            throw RelayFailure("Erlaube die Spracherkennung in Lumi auf dem iPhone.")
+        }
+        guard let recognizer = Self.recognizer(for: locale) else {
+            throw RelayFailure("Die lokale Spracherkennung für diese Sprache ist auf dem iPhone nicht verfügbar.")
         }
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.requiresOnDeviceRecognition = true
@@ -247,25 +275,19 @@ final class OnDevice {
 // All terminal events pass through a single MainActor gate, including late callbacks after cancellation.
 @MainActor
 private final class SpeechJob {
-    private var continuation: CheckedContinuation<String, any Error>?
+    private var continuation: CheckedContinuation<RecognitionCandidate?, any Error>?
     private var recognition: SFSpeechRecognitionTask?
     private var timeout: Task<Void, Never>?
 
-    func run(_ recognizer: SFSpeechRecognizer, request: SFSpeechURLRecognitionRequest) async throws -> String {
+    func run(_ recognizer: SFSpeechRecognizer, request: SFSpeechURLRecognitionRequest) async throws -> RecognitionCandidate? {
         try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation
                 recognition = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
-                    let text = result?.isFinal == true ? result?.bestTranscription.formattedString : nil
-                    guard text != nil || error != nil || result == nil else { return }
-                    Task { @MainActor in
-                        if let text, !text.isEmpty {
-                            self?.finish(.success(text))
-                        } else {
-                            self?.finish(.failure(RelayFailure("Ich konnte die Aufnahme lokal nicht verstehen.")))
-                        }
-                    }
+                    guard result?.isFinal == true || error != nil || result == nil else { return }
+                    let candidate = RecognitionCandidate.finalResult(result)
+                    Task { @MainActor in self?.finish(.success(candidate)) }
                 }
                 timeout = Task {
                     do { try await Task.sleep(for: .seconds(15)) } catch { return }
@@ -277,7 +299,7 @@ private final class SpeechJob {
         }
     }
 
-    private func finish(_ result: Result<String, any Error>) {
+    private func finish(_ result: Result<RecognitionCandidate?, any Error>) {
         guard let continuation else { return }
         self.continuation = nil
         timeout?.cancel()

@@ -104,48 +104,28 @@ private struct SettingsView: View {
 
 private struct Languages: View {
     let studio: Studio
+
     var body: some View {
         List {
             Section {
                 ForEach(TravelLanguage.allCases) { language in
-                    Button { studio.chat(language: language) } label: {
-                        Label("DE ⇄ \(language.rawValue)", systemImage: "bubble.left.and.bubble.right")
+                    Button { studio.showVoice(language: language) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(language.pairName)
+                                .font(.footnote.weight(.semibold))
+                                .lineLimit(1).minimumScaleFactor(0.78)
+                            Label("Automatisch", systemImage: "waveform")
+                                .font(.caption2).foregroundStyle(Color.lagoon)
+                        }
                     }
+                    .accessibilityIdentifier("interpret\(language.rawValue)")
+                    .accessibilityLabel("Deutsch und \(language.title) automatisch übersetzen")
                 }
-            } header: {
-                Text("Frei übersetzen")
             } footer: {
-                Text("Bekannte Sätze bleiben auf der Watch. Für neue Sätze brauchst du Lumi und das Sprachpaket auf dem iPhone.")
-            }
-            Section {
-                ForEach(TravelLanguage.allCases) { language in
-                    NavigationLink {
-                        TravelTopics(studio: studio, language: language)
-                    } label: {
-                        Text(language.title)
-                    }
-                }
-            } header: {
-                Text("Mit Deutsch · offline")
-            } footer: {
-                Text("Satz auswählen, Übersetzung zeigen und die Uhr für die Antwort weiterreichen.")
-            }
-            Section {
-                Button { studio.start(.english) } label: {
-                    Label("DE ⇄ EN", systemImage: "play.fill")
-                }
-                .accessibilityIdentifier("english")
-                Button { studio.start(.spanish) } label: {
-                    Label("DE ⇄ ES", systemImage: "play.fill")
-                }
-                .accessibilityIdentifier("spanish")
-            } header: {
-                Text("Restaurant · Demo")
-            } footer: {
-                Text("Hörbeispiel mit wechselnden Rollen. Das Lesezeichen speichert beide Sätze.")
+                Text("Sprich in einer der beiden Sprachen. Lumi übersetzt jeden Satz in die andere. Du kannst auch mehrmals hintereinander sprechen.")
             }
         }
-        .navigationTitle("Reisesätze")
+        .navigationTitle("Übersetzen")
     }
 }
 

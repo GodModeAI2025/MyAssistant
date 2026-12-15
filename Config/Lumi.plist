@@ -34,7 +34,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Nach deinem Start hört Lumi für einen Satz oder im Live-Gespräch zu. Dein iPhone erkennt die Sprache lokal. Nur bei „Mit OpenAI starten“ sendet es den Ton an OpenAI.</string>
+	<string>Lumi hört nach deinem Start für einen Satz oder im Gespräch zu. Mit „Länger aktiv“ bleibt das Mikrofon bei gesenktem Arm an. Dein iPhone erkennt Sprache lokal. Nur „Mit OpenAI starten“ sendet Ton an OpenAI.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Auf Wunsch reagiert Lumi auf kräftiges Schütteln, solange diese Ansicht geöffnet ist.</string>
 	<key>WKApplication</key>

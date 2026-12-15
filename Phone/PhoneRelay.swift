@@ -255,6 +255,13 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
             }
             do {
                 try Task.checkCancellation()
+                if request.kind == .interpret {
+                    let pair = try await device.interpret(request)
+                    try Task.checkCancellation()
+                    guard self.current == id, self.enabled else { throw CancellationError() }
+                    response.pair = pair
+                    return
+                }
                 let result = if request.cloud {
                     try await CloudService.answer(request)
                 } else {

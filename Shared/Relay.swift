@@ -60,7 +60,7 @@ struct RelayMessage: Codable, Sendable, Identifiable {
 }
 
 struct RelayRequest: Codable, Sendable {
-    enum Kind: String, Codable, Sendable { case transcribe, translate, chat }
+    enum Kind: String, Codable, Sendable { case transcribe, interpret, translate, chat }
     let id: UUID
     let kind: Kind
     let text: String
@@ -89,6 +89,9 @@ struct RelayRequest: Codable, Sendable {
         switch kind {
         case .chat: return audio == nil && !text.isEmpty
         case .translate: return audio == nil && !text.isEmpty && history.isEmpty && source != target && !cloud
+        case .interpret:
+            return source == "de-DE" && BilingualTranscript.otherLocales.contains(target)
+                && text.isEmpty && history.isEmpty && (1...52_000).contains(audio?.count ?? 0) && !cloud
         case .transcribe: return text.isEmpty && history.isEmpty && (1...52_000).contains(audio?.count ?? 0) && !cloud
         }
     }
@@ -98,6 +101,7 @@ struct RelayReply: Codable, Sendable {
     let id: UUID
     var text = ""
     var problem: String? = nil
+    var pair: BilingualTranscript? = nil
 }
 
 struct RelayFailure: LocalizedError, Sendable {

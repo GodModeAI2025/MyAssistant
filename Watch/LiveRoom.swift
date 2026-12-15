@@ -13,7 +13,7 @@ struct LiveRoom: View {
 
     private var textOnly: Bool {
         guard talk.dialogueTurns == 0, [.ready, .failed, .speaking].contains(talk.phase) else { return false }
-        return talk.relay.recordingProblem(language: talk.inputLocale) != nil
+        return talk.recordingProblem != nil
     }
 
     private func compose() {
@@ -28,7 +28,7 @@ struct LiveRoom: View {
             let detail = !talk.answer.isEmpty || talk.problem != nil
             let compact = geo.size.width < 177
             let short = talk.problem == nil && talk.answer.count < (compact ? 30 : 44)
-            let share: CGFloat = detail ? (short ? 0.43 : 0.32) : 0.60
+            let share: CGFloat = talk.phase == .choosingLanguage ? 0.32 : detail ? (short ? 0.43 : 0.32) : 0.60
             VStack(spacing: 0) {
                 if let scene = talk.performance {
                     PerformanceView(animal: studio.animal, performance: scene, start: talk.motionStart, variant: talk.variant)
@@ -56,7 +56,7 @@ struct LiveRoom: View {
                         }
                         TurnButton(talk: talk) {
                             talk.relay.update()
-                            if talk.relay.recordingProblem(language: talk.inputLocale) != nil {
+                            if talk.recordingProblem != nil {
                                 talk.stop()
                                 speechHelp = true
                             } else if microphoneAccepted { talk.record() }
@@ -87,7 +87,7 @@ struct LiveRoom: View {
         }
         .navigationDestination(isPresented: $speechHelp) {
             List {
-                if let issue = talk.relay.recordingProblem(language: talk.inputLocale) {
+                if let issue = talk.recordingProblem {
                     Text(issue).foregroundStyle(Color.coral)
                     Text("Öffne Lumi auf dem iPhone. Schalte „Watch-Verbindung“ ein und wähle unter „Lokale Spracherkennung“ die Option „Spracherkennung erlauben“.")
                     Text("Für Texteingaben brauchst du keine Mikrofonfreigabe.")
@@ -136,7 +136,9 @@ private struct LiveCaption: View {
         } else if talk.phase == .choosingLanguage, let language = talk.language {
             HStack {
                 Button("DE") { talk.useGerman(true) }.accessibilityLabel("Eingabe auf Deutsch")
+                    .disabled(talk.choices != nil && talk.choices?.german == nil)
                 Button(language.rawValue) { talk.useGerman(false) }.accessibilityLabel("Eingabe auf \(language.title)")
+                    .disabled(talk.choices != nil && talk.choices?.foreign == nil)
             }
             .font(.footnote.weight(.semibold))
         } else if let problem = talk.problem {
@@ -169,16 +171,6 @@ private struct LiveCaption: View {
                     Text(verbatim: talk.answer)
                         .font(.body.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
-                    if let language = talk.language {
-                        Button {
-                            talk.swap()
-                        } label: {
-                            Label(talk.fromGerman ? (language == .english ? "Reply" : "Responder") : "Antworten",
-                                  systemImage: "arrow.left.arrow.right")
-                                .font(.footnote.bold())
-                        }
-                        .tint(Color.lagoon)
-                    }
                     Text(verbatim: talk.prompt).font(.footnote).foregroundStyle(Color.lagoon)
                     Text(talk.generating ? "Watch · schreibt …" : talk.origin)
                         .font(.caption2).foregroundStyle(.secondary)
@@ -192,14 +184,11 @@ private struct LiveCaption: View {
                 Text(talk.status).font(.footnote.weight(.medium))
             }
             .accessibilityElement(children: .combine)
-        } else if talk.language != nil {
-            Button { talk.swap() } label: {
-                Label(talk.direction, systemImage: "arrow.left.arrow.right")
-                    .font(.footnote.bold())
-                    .foregroundStyle(Color.lagoon)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Sprachen tauschen")
+        } else if let language = talk.language {
+            Text("Deutsch oder \(language.title)")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Color.lagoon)
+                .minimumScaleFactor(0.8)
         } else if !talk.cloud {
             Button {
                 studio.showVoice()
@@ -247,7 +236,7 @@ private struct ComposeTurn: View {
         ScrollViewReader { proxy in
             form(proxy: proxy)
         }
-        .navigationTitle(talk.direction)
+        .navigationTitle(talk.language?.shortPair ?? talk.direction)
     }
 
     private func fill(_ text: String, proxy: ScrollViewProxy) {
@@ -260,6 +249,7 @@ private struct ComposeTurn: View {
     private func form(proxy: ScrollViewProxy) -> some View {
         List {
             TextField(talk.language == nil ? "Deine Frage" : "Dein Satz", text: $draft)
+                .autocorrectionDisabled(talk.language != nil)
                 .id("compose")
             Button(talk.language == nil ? "Fragen" : "Übersetzen") {
                 editing = false
@@ -277,9 +267,9 @@ private struct ComposeTurn: View {
                         .navigationTitle("Entwurf")
                 }
             }
-            if talk.language != nil {
-                Toggle("Auto", isOn: $talk.detectTypedLanguage)
-                    .accessibilityLabel("Sprache des Textes erkennen")
+            if let language = talk.language {
+                Text("Schreib auf Deutsch oder \(language.title). Lumi erkennt die Sprache automatisch.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if draft.count > 1200 {
                 Text("Maximal 1200 Zeichen.").font(.footnote).foregroundStyle(Color.coral)
@@ -326,7 +316,7 @@ private struct RecordingNotice: View {
                 if !talk.cloud, let studio = talk.studio {
                     Button("Lumi Live") {
                         showing = false
-                        studio.showVoice(language: talk.language, fromGerman: talk.fromGerman)
+                        studio.showVoice(language: talk.language)
                     }.tint(Color.lagoon)
                     Text("Frei sprechen und Lumi unterbrechen.").font(.caption2)
                     Divider()
@@ -389,7 +379,7 @@ private struct ConversationOptions: View {
             if !talk.cloud {
                 Button {
                     showing = false
-                    studio.showVoice(language: talk.language, fromGerman: talk.fromGerman)
+                    studio.showVoice(language: talk.language)
                 } label: { Label("Lumi Live", systemImage: "waveform") }
             }
             if talk.language == nil && !talk.cloud {
@@ -403,11 +393,6 @@ private struct ConversationOptions: View {
                 let saved = studio.cards.saved.contains { $0.id == pair.id }
                 Button { studio.cards.toggle(pair) } label: {
                     Label(saved ? "Gespeichert" : "Merken", systemImage: saved ? "bookmark.fill" : "bookmark")
-                }
-            }
-            if talk.language != nil {
-                Button { showing = false; talk.swap() } label: {
-                    Label("Tauschen", systemImage: "arrow.left.arrow.right")
                 }
             }
             if studio.audible && !talk.answer.isEmpty {

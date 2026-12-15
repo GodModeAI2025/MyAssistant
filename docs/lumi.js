@@ -107,8 +107,9 @@ async function greet() {
 }
 const examples = {
   travel: [
-    ["Fährt dieser Zug nach London?", "Does this train go to London?", "read8", "liest", "Antwort übersetzen", "de", "en"],
-    ["Yes, but you'll need to change at Reading.", "Ja, aber steigen Sie in Reading um.", "think7", "denkt nach", "Spanisch ausprobieren", "en", "de"],
+    ["Fährt dieser Zug nach London?", "Does this train go to London?", "read8", "liest", "Weiter auf Deutsch", "de", "en"],
+    ["Muss ich umsteigen?", "Do I need to change trains?", "think7", "denkt nach", "Antwort übersetzen", "de", "en"],
+    ["Yes, but you'll need to change at Reading.", "Ja, aber Sie müssen in Reading umsteigen.", "read8", "liest", "Spanisch ausprobieren", "en", "de"],
     ["Könnten wir bitte die Rechnung bekommen?", "¿Nos trae la cuenta, por favor?", "read8", "liest", "Noch einmal", "de", "es"]
   ],
   pack: [
@@ -182,10 +183,12 @@ byId("next").addEventListener("click", () => {
   render();
 });
 function openDetail() {
-  if (location.hash === "#beta" || location.hash === "#datenschutz") byId(location.hash.slice(1)).open = true;
+  const target = byId(location.hash.slice(1));
+  if (target?.tagName === "DETAILS") target.open = true;
 }
-document.querySelectorAll('a[href="#beta"],a[href="#datenschutz"]').forEach(a => a.addEventListener("click", () => {
-  byId(a.hash.slice(1)).open = true;
+document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", () => {
+  const target = byId(a.hash.slice(1));
+  if (target?.tagName === "DETAILS") target.open = true;
 }));
 window.addEventListener("hashchange",openDetail);
 document.addEventListener("visibilitychange",() => { showClock(); idle(); });
