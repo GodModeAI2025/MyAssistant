@@ -41,12 +41,13 @@ enum SpeechVoices {
             $0.language.lowercased().split(separator: "-").first == base &&
                 !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice)
         }
-        // Respect an explicitly requested regional accent before voice quality.
+        // An explicit selection wins above. For Automatic, prefer the best installed
+        // quality in the same language, then the requested accent.
         return candidates.sorted { lhs, rhs in
             let leftMatches = lhs.language.lowercased() == target
             let rightMatches = rhs.language.lowercased() == target
-            if leftMatches != rightMatches { return leftMatches }
             if lhs.quality != rhs.quality { return lhs.quality.rawValue > rhs.quality.rawValue }
+            if leftMatches != rightMatches { return leftMatches }
             if lhs.identifier == preferred?.identifier { return rhs.identifier != lhs.identifier }
             if rhs.identifier == preferred?.identifier { return false }
             return lhs.identifier < rhs.identifier

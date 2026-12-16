@@ -9,7 +9,6 @@ struct LiveRoom: View {
     @State private var notice = false
     @State private var speechHelp = false
     @State private var microphoneAccepted = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var textOnly: Bool {
         guard talk.dialogueTurns == 0, [.ready, .failed, .speaking].contains(talk.phase) else { return false }
@@ -25,19 +24,12 @@ struct LiveRoom: View {
     var body: some View {
         GeometryReader { geo in
             let available = max(60, geo.size.height - 48)
-            let detail = !talk.answer.isEmpty || talk.problem != nil
             let compact = geo.size.width < 177
-            let short = talk.problem == nil && talk.answer.count < (compact ? 30 : 44)
-            let share: CGFloat = talk.phase == .choosingLanguage ? 0.32 : detail ? (short ? 0.43 : 0.32) : 0.60
+            let share: CGFloat = talk.phase == .choosingLanguage || talk.problem != nil ? 0.32 : 0.49
             VStack(spacing: 0) {
-                if let scene = talk.performance {
-                    PerformanceView(animal: studio.animal, performance: scene, start: talk.motionStart, variant: talk.variant)
-                        .frame(height: available * 0.76)
-                } else {
-                    LiveCompanion(talk: talk, animal: studio.animal, hidden: options || edit || notice || speechHelp)
-                        .frame(height: available * share)
-                        .accessibilityHidden(true)
-                }
+                LiveCompanion(talk: talk, animal: studio.animal, hidden: options || edit || notice || speechHelp)
+                    .frame(height: available * share)
+                    .accessibilityHidden(true)
                 LiveCaption(studio: studio, talk: talk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .id(talk.displayID)
@@ -73,7 +65,6 @@ struct LiveRoom: View {
                 }
                 .frame(height: 48)
             }
-            .animation(reduced ? nil : .easeInOut(duration: 0.20), value: share)
         }
         .navigationTitle(talk.status)
         .onAppear {
@@ -179,7 +170,7 @@ private struct LiveCaption: View {
                         .font(.body.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: talk.prompt).font(.footnote).foregroundStyle(Color.lagoon)
-                    Text(talk.generating ? "Watch · schreibt …" : talk.origin)
+                    Text(talk.origin)
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)

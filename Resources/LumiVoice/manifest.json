@@ -1,0 +1,146 @@
+{
+  "revision": "2b5b939dfa1bca362c5212dcafeb8aadde90b1bc",
+  "source": "FluidInference/supertonic-3-coreml",
+  "files": [
+    {
+      "path": "DurationPredictor_v2.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "d8bfa7996e1b4c0e26c9c1edc3861f28726bbd30f74d4a7519e69ef78c1b2d1c"
+    },
+    {
+      "path": "DurationPredictor_v2.mlmodelc/coremldata.bin",
+      "bytes": 426,
+      "sha256": "f4f1630670632dd149787fb6ea4f934ab915c390a88d87a4e825ca58f041b4b2"
+    },
+    {
+      "path": "DurationPredictor_v2.mlmodelc/model.mil",
+      "bytes": 105229,
+      "sha256": "0c9c67236d575b2b8f0077815e0b57a30cc7d770dead3ad068fc060c68e33920"
+    },
+    {
+      "path": "DurationPredictor_v2.mlmodelc/weights/weight.bin",
+      "bytes": 1797952,
+      "sha256": "7f709c544087966d6b2538ac50b7a4014d6e1049e21d713cf3bc71c4c5b9307c"
+    },
+    {
+      "path": "TextEncoder_v2.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "973b90afda5d837c037cef2dcbbda275f005eeeb55f2712ca6fbcfa68220f5b5"
+    },
+    {
+      "path": "TextEncoder_v2.mlmodelc/coremldata.bin",
+      "bytes": 432,
+      "sha256": "c1177e3e03cc4130e5dca18eb007f20573bf95d3938abf62ab2d3470b04cbe7f"
+    },
+    {
+      "path": "TextEncoder_v2.mlmodelc/model.mil",
+      "bytes": 158547,
+      "sha256": "b0fd5d9a34a301221194a90aa2ba9133b34ed981209f5e6c7b89733c1491074b"
+    },
+    {
+      "path": "TextEncoder_v2.mlmodelc/weights/weight.bin",
+      "bytes": 18022016,
+      "sha256": "7c7afa5d02426a8a363c9cef0e27ce64a5c57a67d1a59f60aac0ac58ffb9877f"
+    },
+    {
+      "path": "VectorEstimator_v2.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "436efdac46acc82cc15611e5601911d6d6f2d9a3a8e5986e79483800c15fcf37"
+    },
+    {
+      "path": "VectorEstimator_v2.mlmodelc/coremldata.bin",
+      "bytes": 634,
+      "sha256": "46c39b731027dff10eeb42b6e2f68da3da82e794099678d99de63f6773bf6ca8"
+    },
+    {
+      "path": "VectorEstimator_v2.mlmodelc/model.mil",
+      "bytes": 374405,
+      "sha256": "99669125d3f91ee3555fe9f1dbd51affca581d918330b0d89005bc2f21e8095d"
+    },
+    {
+      "path": "VectorEstimator_v2.mlmodelc/weights/weight.bin",
+      "bytes": 127648384,
+      "sha256": "101cebe7759b5f5e8f188ed3c2bf5f624bbf048aa657fe5bed9c3110c5ce0c26"
+    },
+    {
+      "path": "Vocoder.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "4fe1b825137629a96dc58a1339bc4ece32041b755f99d638f21a153f2e7faed6"
+    },
+    {
+      "path": "Vocoder.mlmodelc/coremldata.bin",
+      "bytes": 388,
+      "sha256": "dbf54fc98879ee1c9a213452e16d09367f3c34ad489b175bcae7ef5f74f8d121"
+    },
+    {
+      "path": "Vocoder.mlmodelc/model.mil",
+      "bytes": 75626,
+      "sha256": "5f57d6b16a4ee7237e046a423c265aa2c487857eb0003bba1c89fa66e577353f"
+    },
+    {
+      "path": "Vocoder.mlmodelc/weights/weight.bin",
+      "bytes": 50672512,
+      "sha256": "b45e4c17a45cc4de30dcedae9f662548aa35f8f9763632c342b8bbef3089fcee"
+    },
+    {
+      "path": "tts.json",
+      "bytes": 8253,
+      "sha256": "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
+    },
+    {
+      "path": "unicode_indexer.json",
+      "bytes": 277676,
+      "sha256": "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"
+    },
+    {
+      "path": "voice_styles/F1.json",
+      "bytes": 292046,
+      "sha256": "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"
+    },
+    {
+      "path": "voice_styles/F2.json",
+      "bytes": 292423,
+      "sha256": "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6"
+    },
+    {
+      "path": "voice_styles/F3.json",
+      "bytes": 290794,
+      "sha256": "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab"
+    },
+    {
+      "path": "voice_styles/F4.json",
+      "bytes": 291808,
+      "sha256": "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b"
+    },
+    {
+      "path": "voice_styles/F5.json",
+      "bytes": 291479,
+      "sha256": "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d"
+    },
+    {
+      "path": "voice_styles/M1.json",
+      "bytes": 291748,
+      "sha256": "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"
+    },
+    {
+      "path": "voice_styles/M2.json",
+      "bytes": 292055,
+      "sha256": "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50"
+    },
+    {
+      "path": "voice_styles/M3.json",
+      "bytes": 290198,
+      "sha256": "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b"
+    },
+    {
+      "path": "voice_styles/M4.json",
+      "bytes": 291522,
+      "sha256": "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303"
+    },
+    {
+      "path": "voice_styles/M5.json",
+      "bytes": 291469,
+      "sha256": "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"
+    }
+  ]
+}

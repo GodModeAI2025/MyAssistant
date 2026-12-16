@@ -77,6 +77,11 @@ for animal in animals:
         names.append("tail")
     for action in ("build", "count", "joy", "read", "think", "write"):
         names.extend(f"{action}{i}" for i in range(12))
+        names.append(action + "-sheet")
+        track = ROOT / "Resources" / "Motion" / animal / (action + ".lumi")
+        with track.open("rb") as binary:
+            count = int.from_bytes(binary.read(8)[4:], "little")
+        require(f"{action}:{count}" in script, "stale timeline " + action)
     for name in names:
         path = SITE / "media" / animal / (name + ".webp")
         local(path.parent, path.name)

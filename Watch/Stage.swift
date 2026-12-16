@@ -19,15 +19,11 @@ struct Stage: View {
             ZStack(alignment: .top) {
                 if studio.session.status == .failed {
                     AudioProblem(studio: studio)
-                } else if studio.isShaking {
-                    Button(action: studio.home) { ShakeScene(studio: studio).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Schütteln beenden")
-                        .accessibilityIdentifier("endShake")
                 } else {
                     VStack(spacing: 0) {
                         Button {
-                            if studio.isHome { studio.start(.greeting) }
+                            if studio.isShaking { studio.home() }
+                            else if studio.isHome { studio.start(.greeting) }
                             else if studio.isRunning { studio.pause() }
                             else { studio.resume() }
                         } label: {
@@ -39,17 +35,30 @@ struct Stage: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(studio.isHome ? "\(studio.animal.name) begrüßen" : studio.isRunning ? "Pause" : "Satz wiederholen")
                         .accessibilityIdentifier("animal")
+                        .accessibilityHidden(studio.isShaking)
                         if !caption.isEmpty {
                             Subtitle(text: caption, isInput: studio.cue?.pose == .listen)
                                 .frame(height: reserved)
                                 .id(caption)
                                 .transition(.opacity)
                         }
-                        Controls(studio: studio, compact: compact)
-                            .frame(height: bottom, alignment: .top)
+                        if studio.isShaking {
+                            Color.clear.frame(height: bottom)
+                        } else {
+                            Controls(studio: studio, compact: compact)
+                                .frame(height: bottom, alignment: .top)
+                        }
                     }
                     .padding(.top, top)
                     .animation(reduced ? nil : .smooth(duration: 0.25), value: reserved)
+                }
+                if studio.isShaking {
+                    Button(action: studio.home) {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Schütteln beenden")
+                    .accessibilityIdentifier("endShake")
                 }
                 if studio.session.status != .failed {
                     StatusControl(studio: studio, compact: compact)

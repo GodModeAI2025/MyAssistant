@@ -23,20 +23,23 @@ struct LiveReadiness: Codable, Sendable {
     let locales: [String]
     let model: Bool
     let openAI: Bool
+    let neuralVoice: String?
 
-    init(for check: LiveProbe, enabled: Bool, locales: [String], model: Bool, openAI: Bool) {
+    init(for check: LiveProbe, enabled: Bool, locales: [String], model: Bool, openAI: Bool, neuralVoice: String? = nil) {
         probeID = check.checkID
         protocolVersion = LiveProbe.version
         self.enabled = enabled
-        self.locales = enabled ? LivePacket.languages.filter(locales.contains) : []
+        self.locales = enabled ? LivePacket.languages.filter { OfflineLocale.best(for: $0, installed: locales) != nil } : []
         self.model = enabled && model
         self.openAI = enabled && openAI
+        self.neuralVoice = enabled ? neuralVoice.flatMap { VoiceProfile.styles.contains($0) ? $0 : nil } : nil
     }
 
     func answers(_ check: LiveProbe) -> Bool {
         probeID == check.checkID && protocolVersion == check.protocolVersion
             && locales == LivePacket.languages.filter(locales.contains)
-            && (enabled || (!model && !openAI && locales.isEmpty))
+            && (neuralVoice.map { VoiceProfile.styles.contains($0) } ?? true)
+            && (enabled || (!model && !openAI && locales.isEmpty && neuralVoice == nil))
     }
 }
 

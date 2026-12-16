@@ -92,7 +92,7 @@ private enum LiveSoundError: LocalizedError {
 
 /// One converter per stream, rather than resetting the resampler at packet
 /// boundaries. The AVAudioConverter input block only runs during convert().
-private final class PCMStream {
+final class PCMStream {
     private let rate: Double
     private var converter: AVAudioConverter?
 
@@ -218,6 +218,8 @@ final class LiveSound {
     private var capture: CaptureState?
     private var synthesizer: AVSpeechSynthesizer?
     private var speech: Task<Void, Never>?
+    private var neuralJob: Task<Void, Never>?
+    private var useSystemForRemainder = false
     private var speechSource: AsyncThrowingStream<OwnedBuffer, Error>.Continuation?
     private var outputID = UUID()
     private var runningID = UUID()
@@ -384,7 +386,52 @@ final class LiveSound {
 
     /// Synthesize into the same player used for speech-to-speech. This gives
     /// the device echo cancellation a reference for the spoken reply.
-    func synthesize(_ text: String, language: String, first: @escaping @MainActor () -> Void,
+    /// Speak whole phrases in order. Interruption invalidates outputID before
+    /// either the next page or the next local prediction can be scheduled.
+    func speak(_ text: String, language: String, session: UUID, style: String?,
+               first: @escaping @MainActor (String) -> Void, rendered: @escaping @MainActor () -> Void) {
+        guard !useSystemForRemainder, let style, VoiceProfile.styles.contains(style) else {
+            synthesize(text, language: language, first: { first("Apple") }, rendered: rendered)
+            return
+        }
+        let id = outputID
+        let tempo = UserDefaults.standard.integer(forKey: "speech.tempo")
+        neuralJob = Task { [weak self] in
+            let parts = VoiceText.segments(text, language: language)
+            guard !Task.isCancelled, self?.outputID == id else { return }
+            if parts.isEmpty {
+                self?.neuralJob = nil
+                self?.synthesize(text, language: language, first: { first("Apple") }, rendered: rendered)
+                return
+            }
+            for (index, part) in parts.enumerated() {
+                let request = VoiceRequest(session: session, style: style, text: part, language: language, tempo: tempo)
+                do {
+                    try Task.checkCancellation()
+                    #if os(watchOS)
+                    let data = try await WatchVoice.render(request)
+                    #else
+                    let data = try await NeuralVoice.shared.render(request, forWatch: false)
+                    #endif
+                    guard !Task.isCancelled, let self, self.outputID == id else { return }
+                    try self.play(data)
+                    if index == 0 { first("KI-Stimme " + style) }
+                } catch {
+                    guard !Task.isCancelled, let self, self.outputID == id else { return }
+                    self.useSystemForRemainder = true
+                    self.neuralJob = nil
+                    let suffix = index == 0 ? text : parts[index...].joined(separator: " ")
+                    self.synthesize(suffix, language: language, first: { first("Apple · Ersatz") }, rendered: rendered)
+                    return
+                }
+            }
+            guard !Task.isCancelled, let self, self.outputID == id else { return }
+            self.neuralJob = nil
+            rendered()
+        }
+    }
+
+    private func synthesize(_ text: String, language: String, first: @escaping @MainActor () -> Void,
                     rendered: @escaping @MainActor () -> Void) {
         guard let voice = SpeechVoices.voice(for: language) else {
             failure?(LiveSoundError.noVoice.localizedDescription)
@@ -511,6 +558,9 @@ final class LiveSound {
 
     func cancelOutput() {
         outputID = UUID()
+        neuralJob?.cancel()
+        neuralJob = nil
+        useSystemForRemainder = false
         speech?.cancel()
         speech = nil
         speechSource?.finish()

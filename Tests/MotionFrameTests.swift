@@ -69,7 +69,7 @@ struct MotionFrameTests {
             #expect(clip.image(at: -1) == nil)
             #expect(clip.image(at: pose.sampleCount) == nil)
         }
-        #expect(total == 1056)
+        #expect(total == 1152)
         #expect(bytes < 24_500_000)
     }
 
@@ -134,7 +134,7 @@ struct MotionFrameTests {
                 MotionSample(animal: .squirrel, pose: .write, time: Double($0) / 30, duration: duration)
             }
             let indices = requests.map(\.index)
-            #expect(indices.first == 0 && indices.last == 83)
+            #expect(indices.first == 0 && indices.last == Pose.write.sampleCount - 1)
             #expect(Set(indices).count == count)
             #expect(indices == indices.sorted())
             for (i, request) in requests.enumerated() {
@@ -143,6 +143,27 @@ struct MotionFrameTests {
             let still = MotionSample(animal: .bird, pose: .joy, time: duration * 0.28, duration: duration, fixed: true)
             #expect(still.window == [still.index])
         }
+    }
+
+    @Test @MainActor func aRetiringDrawingCanUseItsAlreadyDecodedNextFrame() async throws {
+        let buffer = MotionBuffer(decoder: MotionDecoder(root: folder))
+        let duration = Double(Pose.read.sampleCount) / MotionSample.rate
+        func sample(_ index: Int, retiring: Bool) -> MotionSample {
+            MotionSample(animal: .bird, pose: .read, time: Double(index) / 30,
+                         duration: duration, fixed: retiring)
+        }
+        buffer.seek(sample(24, retiring: false))
+        for _ in 0..<200 where !buffer.isBuffered { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(buffer.isBuffered)
+        let first = try #require(buffer.image)
+        buffer.seek(sample(24, retiring: true))
+        buffer.seek(sample(25, retiring: true))
+        // Synchronous hit. Starting another decode here competes with the next
+        // gesture even though this image was already prepared during playback.
+        #expect(buffer.image !== first && buffer.isBuffered)
+        buffer.seek(sample(21, retiring: true))
+        #expect(!buffer.isBuffered)
+        buffer.stop()
     }
 
     @Test @MainActor func interruptedPlaybackDropsStaleFrames() async throws {

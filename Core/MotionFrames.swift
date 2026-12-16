@@ -3,13 +3,15 @@ import ImageIO
 import Observation
 
 extension Pose {
+    /// Original-action time is followed by 16 returning drawings (32 on iPhone).
+    static let exitCount = 16
     /// Each long performance gets at least one original drawing per 30 Hz tick.
     var sampleCount: Int {
         switch self {
-        case .read: 81
-        case .build: 93
-        case .write: 84
-        case .think, .count, .joy: 74
+        case .read: 81 + Self.exitCount
+        case .build: 93 + Self.exitCount
+        case .write: 84 + Self.exitCount
+        case .think, .count, .joy: 74 + Self.exitCount
         case .shake: 576
         case .idle, .listen, .speak: 0
         }
@@ -36,7 +38,7 @@ struct MotionSample: Equatable, Sendable {
     let index: Int
     private let tick: Int
     private let lastTick: Int
-    private let fixed: Bool
+    let fixed: Bool
 
     init(animal: Companion, pose: Pose, time: Double, duration: Double, fixed: Bool = false,
          detailed: Bool = Self.phoneDetail) {
@@ -188,9 +190,16 @@ final class MotionBuffer {
         }
         current = sample
         wanted = sample.window
-        frames = frames.filter { wanted.contains($0.key) }
+        // A retiring layer only requests the current frame. Do not evict
+        // its already-decoded neighbours and pay to decode them again.
+        if sample.fixed {
+            let reuse = sample.index..<(sample.index + MotionSample.capacity)
+            frames = frames.filter { reuse.contains($0.key) }
+        } else {
+            frames = frames.filter { wanted.contains($0.key) }
+        }
         if let ready = frames[sample.index] { image = ready }
-        guard fill == nil, frames.count < wanted.count else { return }
+        guard fill == nil, !isBuffered else { return }
         fill = Task(priority: .userInitiated) { [weak self, decoder] in
             while let track = self?.current?.track, let index = self?.next {
                 let frame = await decoder.image(track, at: index)
@@ -204,6 +213,7 @@ final class MotionBuffer {
         }
     }
 
+    var isBuffered: Bool { current != nil && next == nil }
     private var next: Int? { wanted.first { frames[$0] == nil } }
 
     func stop() {

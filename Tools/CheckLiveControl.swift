@@ -94,7 +94,18 @@ struct CheckLiveControl {
         precondition(missing == .problem && phone.localID == nil)
         let stale = try send(.local, id, text: "de-DE")
         precondition(stale == .close && phone.localID == nil)
-        device.speechLanguages.append(.english)
+        for available in [PhoneLanguage.german, .english] {
+            device.speechLanguages = [available]
+            let one = InterpreterInput(other: "en-GB", installed: [available.rawValue])
+            let locale = one.oneWayLocale(other: "en-GB")
+            precondition(locale == available.rawValue)
+            let direction = UUID()
+            let activated = try send(.local, direction, text: locale!)
+            precondition(activated == .ready && phone.localID == direction)
+            let closed = try send(.close, direction, 1)
+            precondition(closed == nil && phone.localID == nil)
+        }
+        device.speechLanguages = [.german, .english]
         let next = UUID()
         let interpreter = try send(.interpret, next, text: "en-GB")
         precondition(interpreter == .ready && phone.localID == next)
@@ -104,7 +115,7 @@ struct CheckLiveControl {
         precondition(ended == nil && phone.route == nil)
         let postClose = try send(.ping, next, 2)
         precondition(postClose == .close && phone.route == nil)
-        print("16 local control exchanges passed. No recognizer, second channel, microphone or cloud.")
+        print("20 local control exchanges passed. No recognizer, second channel, microphone or cloud.")
     }
 }
 #endif

@@ -103,6 +103,7 @@ private struct MotionLayer: View {
     @State private var stream: MotionBuffer?
     #if DEBUG && targetEnvironment(simulator)
     @State private var probe = DrawingProbe()
+    @State private var moving = DrawingProbe()
     #endif
 
     var body: some View {
@@ -116,12 +117,22 @@ private struct MotionLayer: View {
         }
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: sample.index) { old, new in
-            if new < old { probe.finish(sample.track) }
+            if new < old {
+                probe.finish(sample.track)
+                moving.finish(sample.track.animal, "active-" + sample.track.pose.rawValue)
+            }
         }
         .onChange(of: stream?.image.map { ObjectIdentifier($0) }) {
-            if stream?.image != nil { probe.record() }
+            if stream?.image != nil {
+                probe.record()
+                // Deceleration intentionally holds outgoing pictures longer.
+                if !sample.fixed { moving.record() }
+            }
         }
-        .onDisappear { probe.finish(sample.track) }
+        .onDisappear {
+            probe.finish(sample.track)
+            moving.finish(sample.track.animal, "active-" + sample.track.pose.rawValue)
+        }
         #endif
         .onAppear {
             let buffer = MotionBuffer()
@@ -138,19 +149,19 @@ private struct MotionLayer: View {
 
 #if DEBUG && targetEnvironment(simulator)
 /// Counts distinct images observed by SwiftUI, not hardware display refreshes.
-private final class DrawingProbe {
+final class DrawingProbe {
     private static let enabled = ProcessInfo.processInfo.environment["LUMI_MOTION_TRACE"] == "1"
     private var times: [TimeInterval] = []
 
     func record() {
-        guard Self.enabled, times.count < 1200 else { return }
+        guard Self.enabled, times.count < 3600 else { return }
         times.append(Date.timeIntervalSinceReferenceDate)
     }
 
     func finish(_ track: MotionTrack) { finish(track.animal, track.pose.rawValue) }
 
     func finish(_ animal: Companion, _ scene: String) {
-        guard Self.enabled else { return }
+        guard Self.enabled, !times.isEmpty else { return }
         let samples = zip(times.dropFirst(), times).map { ($0 - $1) * 1000 }.sorted()
         let p95 = samples.isEmpty ? 0 : Int(samples[samples.count * 95 / 100].rounded())
         let worst = Int((samples.last ?? 0).rounded())
@@ -263,6 +274,16 @@ struct Avatar: View {
     let studio: Studio
     @Environment(\.accessibilityReduceMotion) private var reduced
 
+    private func homeCue(_ pose: Pose, time: Double, amplitude: Double) -> MotionCue {
+        var cue = MotionCue(pose: pose, duration: studio.cue?.seconds ?? 1, time: time,
+                            amplitude: amplitude, timed: true)
+        if pose == .shake {
+            cue = MotionCue(pose: pose, duration: studio.shakeEnd, time: time, timed: true)
+            cue.homeShake = true
+        }
+        return cue
+    }
+
     var body: some View {
         let running = studio.isRunning
         let still = reduced || studio.sheet != nil || (!running && !studio.isHome)
@@ -272,8 +293,8 @@ struct Avatar: View {
             let amplitude = studio.playingSound && running ? studio.player.amplitude(at: time) : 0
             let pose = studio.cue?.pose ?? .idle
             let clock = still ? 0 : CompanionTiming.clock(tick.date)
-            AnimalFrame(animal: studio.animal, pose: pose, duration: studio.cue?.seconds ?? 1,
-                        time: time, clock: clock, amplitude: amplitude, still: still)
+            let cue = homeCue(pose, time: time, amplitude: amplitude)
+            AnimalFrame(animal: studio.animal, cue: cue, clock: clock, still: still)
         }
         .allowsHitTesting(false)
     }
@@ -293,11 +314,12 @@ struct LiveCompanion: View {
             let elapsed = max(0, tick.date.timeIntervalSince(talk.motionStart))
             let clock = still ? 0 : CompanionTiming.clock(tick.date)
             let busy = talk.phase == .thinking || talk.phase == .transcribing
-            let work = busy && !still && talk.pose.hasFrames
+            let work = busy && talk.performance == nil && !still && talk.pose.hasFrames
                 ? WorkingGesture(talk.pose, animal: animal, variant: talk.workVariant, elapsed: elapsed) : nil
             AnimalFrame(animal: animal, pose: work?.pose ?? talk.pose,
                         duration: work?.duration ?? 1.3, time: work?.time ?? elapsed,
-                        clock: clock, amplitude: talk.mouth(at: tick.date), still: still)
+                        clock: clock, amplitude: talk.mouth(at: tick.date), still: still,
+                        performance: talk.performance, variant: talk.variant)
         }
         .allowsHitTesting(false)
     }
@@ -305,127 +327,99 @@ struct LiveCompanion: View {
 
 #endif
 
-struct StageReaction {
-    let feeling: Feeling
-    let seconds: Double
-    let variant: Int
-    var previous: Expression?
-}
-
+/// A single, stable view identity for scripted performances, conversation,
+/// emotional reactions, waiting and the quiet moments between them.
 struct AnimalFrame: View {
     let animal: Companion
-    let pose: Pose
-    let duration: Double
-    let time: Double
+    let cue: MotionCue
     let clock: Double
-    let amplitude: Double
     let still: Bool
-    var reaction: StageReaction?
+    @State private var transition = MotionTransition()
     #if DEBUG && targetEnvironment(simulator) && os(iOS)
     @State private var probe = DrawingProbe()
     #endif
 
-    private var expression: Expression? {
-        guard let reaction else { return nil }
-        let pose = Expression(feeling: reaction.feeling, animal: animal,
-                              seconds: reaction.seconds, variant: reaction.variant, reduced: still)
-        return still ? pose : pose.entering(from: reaction.previous, seconds: reaction.seconds)
+    init(animal: Companion, cue: MotionCue, clock: Double, still: Bool) {
+        self.animal = animal
+        self.cue = cue
+        self.clock = clock
+        self.still = still
+    }
+
+    init(animal: Companion, pose: Pose, duration: Double, time: Double, clock: Double,
+         amplitude: Double, still: Bool, performance: Performance? = nil, variant: Int = 0) {
+        let cue = performance.map { MotionCue(performance: $0, time: time, variant: variant) }
+            ?? MotionCue(pose: pose, duration: duration, time: time, amplitude: amplitude)
+        self.init(animal: animal, cue: cue, clock: clock, still: still)
     }
 
     var body: some View {
-        let motion = expression
+        let frame = transition.frame(cue, animal: animal, clock: clock, reduced: still)
+        let rig = frame.body
         GeometryReader { geo in
             let edge = min(geo.size.height * 0.96, geo.size.width * 0.89)
             let floor = geo.size.height - edge * 0.06
-            let hop = pose == .joy && !still ? 0.031 * edge * exp(-pow((time / duration - 0.26) / 0.11, 2)) : 0
-            let sag = still ? 0 : 0.004 * edge * sin(clock * 2.45) - hop
-            let bob = still ? 0 : sin(clock * 2.76) * 0.006 + sin(clock * 1.94) * 0.003
-            let wire = floor + sag - edge * (motion?.hop ?? 0) * 0.42
-            Perch(y: wire, drop: edge * 0.091 + wire - floor, listening: pose == .listen)
+            let sag = edge * rig.sag
+            let wire = floor + sag - edge * rig.hop * 0.42
+            let center = floor + sag - edge * 0.446
+            Perch(y: wire, drop: edge * 0.091 + wire - floor, listening: rig.listening)
+            // Combine the rig and the transparent drawings independently of
+            // the perch. A departing prop must fade even where the target is clear.
             ZStack {
-                if pose.hasFrames {
-                    let stillTime = duration * (pose == .joy ? 0.28 : 0.82)
-                    let sample = MotionSample(animal: animal, pose: pose, time: still ? stillTime : time,
-                                              duration: duration, fixed: still)
-                    MotionLayer(sample: sample)
-                        .id(sample.track.pose)
-                        .transition(.opacity)
-                } else {
-                    acting(motion, edge: edge, bob: bob)
-                        .transition(.opacity)
-                    if let reaction {
-                        ExpressionAccents(feeling: reaction.feeling, animal: animal,
-                                          seconds: reaction.seconds, variant: reaction.variant, reduced: still)
+                if frame.rigCoverage > 0.00001 {
+                    RestingLayers(animal: animal, face: rig.face, angle: rig.angle, nod: rig.nod,
+                                  bob: rig.bob, tail: rig.tail)
+                        .scaleEffect(x: 1 + rig.squash * 0.45, y: 1 - rig.squash, anchor: .bottom)
+                        .rotationEffect(.degrees(rig.lean), anchor: .bottom)
+                        .offset(y: -edge * rig.hop)
+                        .frame(width: edge, height: edge)
+                        .position(x: geo.size.width / 2, y: center)
+                        .opacity(frame.rigCoverage)
+                }
+                ForEach(frame.drawings) { drawing in
+                    Group {
+                        if drawing.sample.track.pose == .shake {
+                            ReturningShake(drawing: drawing, edge: edge, wire: wire, reduced: still)
+                        } else {
+                            MotionLayer(sample: drawing.sample)
+                                .frame(width: edge, height: edge)
+                                .position(x: geo.size.width / 2, y: center)
+                        }
                     }
+                    .opacity(drawing.coverage)
+                    .blendMode(drawing.coverage < 1 ? .plusLighter : .normal)
                 }
             }
-            .animation(still ? nil : .easeInOut(duration: 0.12), value: pose)
-            .frame(width: edge, height: edge)
-            .position(x: geo.size.width / 2, y: floor + sag - edge * 0.446)
+            .compositingGroup()
+            ForEach(frame.layers) { layer in
+                if let feeling = layer.cue.feeling {
+                    ExpressionAccents(feeling: feeling, animal: animal, seconds: layer.cue.time,
+                                      variant: layer.cue.variant, reduced: still)
+                        .frame(width: edge, height: edge)
+                        .position(x: geo.size.width / 2, y: center)
+                        .opacity(layer.weight)
+                }
+            }
         }
+        // Never stack implicit SwiftUI fades on top of sampled joint positions.
+        .transaction { $0.animation = nil }
         .task(id: animal, priority: .utility) { if !still { await Layers.shared.warm(animal) } }
         #if DEBUG && targetEnvironment(simulator) && os(iOS)
-        .onChange(of: clock) { if !pose.hasFrames && !still { probe.record() } }
-        .onChange(of: reaction?.feeling) { old, _ in probe.finish(animal, old?.rawValue ?? "idle") }
-        .onDisappear { if !pose.hasFrames { probe.finish(animal, reaction?.feeling.rawValue ?? "idle") } }
+        .onChange(of: cue.feeling?.rawValue ?? cue.pose.rawValue) { previous, _ in
+            probe.finish(animal, previous)
+        }
+        .onChange(of: clock) {
+            if !cue.pose.hasFrames && cue.pose != .shake && !still { probe.record() }
+        }
+        .onDisappear { probe.finish(animal, cue.feeling?.rawValue ?? cue.pose.rawValue) }
         #endif
-    }
-
-    private func acting(_ motion: Expression?, edge: Double, bob: Double) -> some View {
-        let squash = motion?.squash ?? 0
-        return RestingLayers(animal: animal, face: motion?.face ?? face,
-                             angle: angle + (motion?.angle ?? 0), nod: nod + (motion?.nod ?? 0),
-                             bob: bob, tail: tail + (motion?.tail ?? 0))
-            .scaleEffect(x: 1 + squash * 0.45, y: 1 - squash, anchor: .bottom)
-            .rotationEffect(.degrees(motion?.lean ?? 0), anchor: .bottom)
-            .offset(y: -edge * (motion?.hop ?? 0))
-    }
-
-    private var face: String {
-        if still { return "mouth0" }
-        let cycle = glanceTime.truncatingRemainder(dividingBy: 8.67)
-        let secondBlink = sin(glanceTime * 0.18) > 0 ? abs(cycle - 6.17) : .infinity
-        let light = min(abs(cycle - 1.89), abs(cycle - 5.84), secondBlink)
-        if light < 0.061 { return "blink" }
-        if light < 0.112 { return "drowsy" }
-        if pose == .speak { return "mouth" + String(Int((min(1, max(0, amplitude)) * 7).rounded())) }
-        if pose == .listen { return time < 0.55 ? "left" : "kind" }
-        let looksRight = sin(glanceTime * 0.23) > 0
-        if (2.34...3.23).contains(cycle) { return looksRight ? "right" : "left" }
-        if (6.45...7.76).contains(cycle) { return looksRight ? "kind" : "right" }
-        return "mouth0"
-    }
-
-    private var glanceTime: Double {
-        let rhythm = animal == .squirrel ? 1.13 : 0.97
-        return clock * rhythm + 0.86 * sin(clock * 0.27) + 0.38 * sin(clock * 0.41)
-    }
-
-    private var angle: Double {
-        if still { return pose == .listen ? 10 : 0 }
-        let idle = 3.5 * sin(clock * 1.77) + 2.2 * sin(clock * 2.32)
-        if pose == .listen { return 12 + idle + 5.5 * sin(time * 2.03) }
-        if pose == .speak { return -4 + idle + amplitude * 2.4 }
-        let curious = pow(max(0, sin(glanceTime * 1.17)), 7)
-        return idle + 8.4 * curious * sin(glanceTime * 0.43)
-    }
-
-    private var nod: Double {
-        if still { return 0 }
-        if pose == .listen { return 0.028 * pow(max(0, sin(time * 5.5 - 2.6)), 6) }
-        return (pose == .speak ? 0.016 * amplitude : 0) + 0.004 * sin(clock * 3.75)
-    }
-
-    private var tail: Double {
-        if still { return 1 }
-        return 3 + 4.2 * sin(clock * 2.54) + 2.7 * sin(clock * 3.27) + 7 * pow(max(0, sin(clock * 1.64)), 12) - angle * 0.22
     }
 }
 
 private struct Perch: View {
     let y: CGFloat
     let drop: CGFloat
-    let listening: Bool
+    let listening: Double
     var body: some View {
         Canvas { context, size in
             var path = Path()
@@ -434,79 +428,53 @@ private struct Perch: View {
             path.addQuadCurve(to: CGPoint(x: size.width+1, y: y-drop), control: CGPoint(x: size.width*0.75, y: y))
             context.stroke(path, with: .color(Color(white: 0.20)), lineWidth: 3.6)
             context.translateBy(x: 0, y: -0.75)
-            let tint = listening ? Color.lagoon : Color(red: 0.61, green: 0.73, blue: 0.8)
+            let tint = Color(red: 0.61 - 0.07 * listening, green: 0.73 + 0.20 * listening, blue: 0.8 + 0.1 * listening)
             context.stroke(path, with: .linearGradient(Gradient(colors: [tint,.gray,.black,.gray,tint]),
                        startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), lineWidth: 1.15)
         }
     }
 }
 
-#if os(watchOS)
-struct ShakeScene: View {
-    let studio: Studio
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    var body: some View {
-        TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: !studio.isRunning || reduced)) { tick in
-            let time = studio.playTime(tick.date)
-            ShakeMoment(animal: studio.animal, time: time, reduced: reduced)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Schüttelanimation")
-    }
-}
-#endif
-
-struct ShakeMoment: View {
-    nonisolated static let bounds = [0.0, 4.8, 9.2, 14.1, 19.2]
-    let animal: Companion
-    let time: Double
+/// The shake artwork includes its own moving wire. Match the two feet to
+/// the destination perch during a normal ending or an early interruption.
+private struct ReturningShake: View {
+    let drawing: MotionDrawing
+    let edge: CGFloat
+    let wire: CGFloat
     let reduced: Bool
 
     var body: some View {
-        let scene = min(3, Self.bounds.lastIndex(where: { $0 <= time }) ?? 0)
-        let still = [1.73, 6.92, 11.74, 17.48][scene]
-        let sample = MotionSample(animal: animal, pose: .shake, time: reduced ? still : time,
-                                  duration: 19.2, fixed: reduced)
+        let cue = drawing.cue
+        let scene = cue.shakeScene
+        let time = cue.shakeTime
         let captions = ["Ich seh das jetzt anders.", "Hatschi!", "Fertig?", time < 16 ? "Moment!" : "Noch mal!"]
-        let show = (1.8...3.32).contains(time) || (7.5...8.48).contains(time) || (11.4...12.62).contains(time) ||
-                   (14.83...15.82).contains(time) || (17.15...18.53).contains(time)
-        ZStack {
-            MotionLayer(sample: sample)
-            Text(show ? captions[scene] : "")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.lagoon)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: scene == 2 ? .top : .bottom)
-                .padding(.horizontal, 12)
-                .padding(.top, 44).padding(.bottom, 15)
+        let show = (1.8...3.32).contains(time) || (7.5...8.48).contains(time) || (11.4...12.62).contains(time)
+            || (14.83...15.82).contains(time) || (17.15...18.53).contains(time)
+        GeometryReader { geo in
+            let bottom = cue.homeShake ? (geo.size.width < 180 ? 48.0 : 55.0) : 0
+            let height = (geo.size.height + bottom) / (cue.homeShake ? 0.855 : 1)
+            let origin = cue.homeShake ? -0.145 * height : 0
+            let art = min(geo.size.width, height * 380 / 463)
+            let target = edge / max(1, art * 0.866)
+            let exit = ReturnMotion.ease((cue.time - cue.duration + 0.59) / 0.48)
+            let move = reduced ? 0 : max(exit, drawing.retreat)
+            let zoom = 1 + (target - 1) * move
+            let center = height / 2 + origin
+            ZStack {
+                MotionLayer(sample: drawing.sample)
+                    .scaleEffect(zoom)
+                    .offset(y: move * (wire - center - art * 0.31 * target))
+                Text(show ? captions[scene] : "")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.lagoon)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: scene == 2 ? .top : .bottom)
+                    .padding(.horizontal, 12).padding(.top, 44).padding(.bottom, 15)
+            }
+            .frame(width: geo.size.width, height: height)
+            .clipped()
+            .position(x: geo.size.width / 2, y: center)
         }
-    }
-}
-
-/// The wire stays in screen coordinates. Both feet land at its lowest point.
-struct ActingCompanion: View {
-    let animal: Companion
-    let feeling: Feeling
-    let start: Date
-    let variant: Int
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.scenePhase) private var phase
-    @State private var settled = false
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: reduced || settled || phase != .active)) { tick in
-            let time = settled ? Expression.duration : max(0, min(Expression.duration, tick.date.timeIntervalSince(start)))
-            AnimalFrame(animal: animal, pose: .idle, duration: Expression.duration, time: time,
-                        clock: CompanionTiming.clock(tick.date), amplitude: 0, still: reduced,
-                        reaction: StageReaction(feeling: feeling, seconds: time, variant: variant))
-        }
-        .task(id: start) {
-            settled = false
-            do { try await Task.sleep(for: .seconds(Expression.duration)) } catch { return }
-            settled = true
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(animal.name) · \(feeling.title)")
     }
 }
 

@@ -3,7 +3,17 @@ import SwiftUI
 @main
 struct LumiApp: App {
     var body: some Scene {
-        WindowGroup { LumiRoot() }
+        WindowGroup {
+            #if DEBUG && targetEnvironment(simulator)
+            if let animal = GalleryCheck.animal {
+                NavigationStack { ActScene(animal: animal, performance: .activity(.idle)) }
+            } else {
+                LumiRoot()
+            }
+            #else
+            LumiRoot()
+            #endif
+        }
     }
 }
 
@@ -55,7 +65,10 @@ struct LumiRoot: View {
                     if let demo = Example(rawValue: route) { studio.start(demo) }
                     else if let panel = Panel(rawValue: route) { studio.present(panel) }
                     #if targetEnvironment(simulator)
-                    if route == "startingLayout", !studio.audible, env["LUMI_SILENT"] == "1" {
+                    if ["pairLayout", "oneWayLayout", "pairBlockedLayout"].contains(route),
+                       !studio.audible, env["LUMI_SILENT"] == "1" {
+                        studio.showVoice(language: .english)
+                    } else if route == "startingLayout", !studio.audible, env["LUMI_SILENT"] == "1" {
                         studio.showVoice()
                         studio.call.showStartingPreview()
                     } else if route == "sentenceLayout", !studio.audible, env["LUMI_SILENT"] == "1" {

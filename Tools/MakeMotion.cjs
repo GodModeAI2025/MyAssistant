@@ -19,6 +19,59 @@ function section(text, from, until) {
 }
 
 // Only the drawing functions and their numeric curves enter this renderer.
+// A real exit is drawn by the same rig as the performance. Keep the time of
+// the pen, pages and number beads at the last authored stroke. Move limbs,
+// eyes, ears and tail independently while the prop is being put away.
+function withExit(source, squirrel) {
+  function edit(key, replacement) {
+    if (!source.includes(key)) throw Error('Rig anchor missing: ' + key)
+    source = source.replace(key, replacement)
+  }
+  edit('function performanceData(t){', `
+    let release=0, finish=0, prop=1;
+    function performanceData(t){
+      const d=poseData(t)
+      if(!finish)return d
+      for(const key in d)if(typeof d[key]==='number')d[key]*=1-release
+      const beat=Math.sin(Math.PI*finish)**2
+      d.close=Math.max(d.close,Math.exp(-(((finish-.45)/.112)**2)))
+      d.nod+=beat*(11-15*finish)
+      d.z+=beat*(activity===2?-.059:.046)
+      d.y+=beat*(6-11*finish)
+      d.raise+=3*beat
+      return d
+    }
+    function poseData(t){`)
+  edit('elapsed=nowSeconds=time;', `
+    finish=out; release=ease((out-.05)/.84); prop=1-ease((out-.02)/.69);
+    elapsed=nowSeconds=time;`)
+  if (squirrel) {
+    edit('still?1:ease(elapsed/.26)', 'still?1:prop*ease(elapsed/.26)')
+    edit('think?-.19:-.035', 'think?-.19+.155*release:-.035')
+    edit('if(think&&s<0)return', 'const handBack=(think&&s<0)||(working&&job>=3&&job<=6)')
+    edit('if(working&&job>=3&&job<=6)return','if(handBack&&prop===1)return')
+    edit('c.globalAlpha=1-out','c.globalAlpha=(1-out)*(handBack?1-prop:1)')
+    edit('c.translate(-277,-199);c.drawImage(g.chin', 'c.globalAlpha=prop;c.rotate((1-prop)*.54);c.translate(-277,-199+54*(1-prop));c.drawImage(g.chin')
+    edit('46*(1-age)+2-breath);c.globalAlpha=age', '46*(1-age)+2-breath);putAway(c);c.globalAlpha=age')
+  } else {
+    edit('const age=reduced?1:ease(elapsed/.26)', 'const age=reduced?1:prop*ease(elapsed/.26)')
+    edit('const f=reduced?1:ease(elapsed/.3)', 'const f=reduced?1:ease(elapsed/.3)*(1-ease((finish-.3)/.43))')
+    edit('c.translate(0,44*(1-age))', 'c.translate(0,44*(1-age));putAway(c)')
+    edit('c.translate(pivot,324+4*sin(3*t+side))', 'putAway(c);c.translate(pivot,324+4*sin(3*t+side)+44*(1-prop))')
+    edit('c.translate(370,327);c.rotate(-3.76', 'c.globalAlpha=prop;c.translate(370,327+39*(1-prop));c.rotate(-3.76-.86*(1-prop)')
+  }
+  // Sink the object between the paws; rotate it towards the belly. Feet
+  // and body stay fixed to the wire. The blink overlaps the return of gaze.
+  return `function putAway(c){
+    if(!finish)return
+    const a=1-prop
+    c.translate(258,355+9*a)
+    c.rotate(a*(activity===6?.19:activity===3?-.08:.065))
+    c.scale(1-.24*a,1-.56*a)
+    c.translate(-258,-355)
+  }\n` + source
+}
+
 async function renderer(squirrel, shake) {
   const book = squirrel ? read('Eichhoernchen') : read(shake ? 'Schuetteln' : 'Gesten')
   const art = squirrel ? book.match(/const art='([^']+)'/)[1] : book.match(/const birdArt="([^"]+)"/)[1]
@@ -74,7 +127,7 @@ async function renderer(squirrel, shake) {
     'const moods = Array(12).fill(0); let activity=0,mood=0,priorMood=0,elapsed=0,nowSeconds=0;',
     section(text, 'function expressions()', 'function speakPower()'),
     'const speakPower = () => 0;',
-    '(time, job, expression, reset) => {',
+    '(time, job, expression, reset, out=0) => {',
     'activity=job; mood=priorMood=expression; elapsed=nowSeconds=time; trigger=job===0?.13:-99;',
     squirrel ? 'if(reset) tailLag=tailVelocity=priorSway=rigTime=0;' : '',
     // Include the extremes of the feather crest and squirrel tail. The
@@ -84,7 +137,7 @@ async function renderer(squirrel, shake) {
     'ctx.scale(2.2,2.2); ctx.translate(-25.5,0);',
     (squirrel ? 'squirrel' : 'bird') + '(ctx,time*1000,151.6,0,false,false,false); ctx.restore(); }'
   ].join('\n')
-  const draw = vm.runInNewContext(code, globals)
+  const draw = vm.runInNewContext(withExit(code, squirrel), globals)
   return (...args) => { draw(...args); return canvas }
 }
 
@@ -152,6 +205,11 @@ async function generate(animal) {
       const t = start + (end-start)*k/((count-1)*steps)
       const image = task(t, job, mood, k === 0)
       if (k % steps === 0) frames.push(await encode(image, 84))
+    }
+    for (let k=1; k<=32; k++) {
+      const out = k/32
+      const time = end + .16 * (1-(1-out)**3)
+      frames.push(await encode(task(time, job, mood, false, out), 84))
     }
     save(name, frames)
   }

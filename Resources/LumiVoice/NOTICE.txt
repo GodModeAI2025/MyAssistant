@@ -1,0 +1,11 @@
+Lumi uses Supertonic 3, a machine-generated voice model from Supertone Inc.
+Original model and license: https://huggingface.co/Supertone/supertonic-3
+Core ML conversion: https://huggingface.co/FluidInference/supertonic-3-coreml
+Revision 2b5b939dfa1bca362c5212dcafeb8aadde90b1bc
+The v2 duration, encoder and vector models, vocoder, text tables and stock
+voice styles are included without changes to the downloaded files. Conversion
+to Core ML is by FluidInference. See manifest.json for file hashes.
+The BigScience Open RAIL-M License in LICENSE.txt applies to this model.
+Its use restrictions, in particular Section 5 and Attachment A, apply to all
+users and downstream uses. Lumi's code license does not replace these terms.
+All speech produced with this model is machine generated.

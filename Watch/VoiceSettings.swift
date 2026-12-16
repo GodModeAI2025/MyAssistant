@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct VoiceSettings: View {
+    #if os(watchOS)
+    @AppStorage("speech.preferPhoneVoice") private var preferPhoneVoice = true
+    #endif
     @AppStorage("speech.tempo") private var tempo = 0
     @AppStorage("speech.pause") private var pause = 0
 
@@ -14,7 +17,15 @@ struct VoiceSettings: View {
 
     var body: some View {
         List {
-            Section(deviceTitle) {
+            #if os(watchOS)
+            Section {
+                Toggle("KI-Stimme erlauben", isOn: $preferPhoneVoice)
+                    .accessibilityIdentifier("preferPhoneVoice")
+            } footer: {
+                Text("Aktiviere auf dem iPhone in Lumi die KI-Stimme. Für Lumi Live erhält das iPhone die Antworttexte und erzeugt die Stimme lokal. Sonst spricht die Apple-Stimme.")
+            }
+            #endif
+            Section("Apple · " + deviceTitle) {
                 NavigationLink("Deutsch") { VoiceSelection(language: "de-DE", title: "Deutsch") }
                 ForEach(TravelLanguage.allCases) { language in
                     NavigationLink(language.title) {

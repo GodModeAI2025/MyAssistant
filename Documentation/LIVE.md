@@ -1,6 +1,6 @@
 # Mit Lumi auf dem iPhone und der Apple Watch sprechen
 
-**Lumi 0.3.0 (13)**
+**Lumi 0.3.0 (14)**
 
 Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl auf der Watch legt fest, wo eine freie Frage beantwortet wird. Sie schaltet das Mikrofon des iPhones nicht ein.
 
@@ -11,9 +11,13 @@ Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl au
 
 Es kann immer nur ein Gespräch laufen. Beende es mit der roten Taste, bevor du das andere Gerät verwendest.
 
+## Die Stimme einstellen
+
+Für eine künstlich erzeugte lokale Stimme öffne **Lumi → KI-Stimme** auf dem iPhone. Wähle ein Profil, lies die Bedingungen und tippe bei Einverständnis auf **Zustimmen und aktivieren**. Für die Watch muss **Lumi → Stimmen → KI-Stimme erlauben** eingeschaltet sein. [Die Anleitung](STIMME.md) erklärt, wann das iPhone die Stimme erzeugt, wann die Apple-Stimme übernimmt und wie du umschaltest.
+
 ## Direkt ins iPhone sprechen
 
-<img src="Simulator/iphone-home-12.png" width="216" alt="Startseite mit der Mikrofontaste und ausgeschalteter Watch-Verbindung"> <img src="Simulator/iphone-gespraech-12.png" width="216" alt="Gespräch starten auf dem iPhone"> <img src="Simulator/iphone-uebersetzen-12.png" width="216" alt="Deutsch und Englisch in beide Richtungen auf dem iPhone">
+<img src="Simulator/iphone-home-14.png" width="216" alt="Startseite mit der Mikrofontaste und ausgeschalteter Watch-Verbindung"> <img src="Simulator/iphone-gespraech-12.png" width="216" alt="Gespräch starten auf dem iPhone"> <img src="Simulator/iphone-uebersetzen-12.png" width="216" alt="Deutsch und Englisch in beide Richtungen auf dem iPhone">
 
 1. Tippe auf **Auf dem iPhone sprechen** gleich unter der Figur. Alternativ öffne in **Schreiben & übersetzen** oben rechts das Mikrofon. Das ausgewählte Sprachpaar wird übernommen.
 2. Lass **Gespräch** ausgewählt. Unter dem Regler-Symbol oben rechts kannst du vor dem Start eine installierte Stimme, das Tempo und die Sprechpause wählen.
@@ -34,7 +38,7 @@ Für **Deutsch ↔ Englisch** oder **Deutsch ↔ Spanisch** wähle das Paar vor 
 
 <img src="Simulator/iphone-live-13.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-13.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
 
-Für die aktuelle Beta auf beiden Geräten **Build 13** installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
+Für die aktuelle Beta auf beiden Geräten **Build 14** installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
 
 1. **Auf dem iPhone** unter **Lumi → Lumi Live** die **Watch-Verbindung** einschalten. Einmal **Spracherkennung erlauben** antippen und die Freigabe bestätigen. Warte auf „Deutsch ist bereit“. Fehlt Deutsch, tippe auf **Verfügbarkeit neu prüfen** oder lade unter **Diktatsprachen** die deutsche Erkennung. Falls du die Freigabe früher abgelehnt hast, führt der Link in die Einstellungen.
 2. **Auf der Watch** oben links **Lumi → Lumi Live → Verbindung prüfen** öffnen. Zuerst fragt die Uhr die Bereitschaft des iPhones ab. Die Millisekunden gelten für diese Nachricht. Danach prüft die Uhr den Rückweg einer inhaltslosen Live-Nachricht. Warte auf **Live-Rückweg bestätigt**. Diese Prüfung öffnet weder das Mikrofon noch eine Erkennungssitzung und fragt keinen KI-Dienst an.
@@ -54,11 +58,11 @@ Ist noch kein Modell auf der Uhr installiert und das iPhone schon bereit, kannst
 
 ## Das erste lokale Gespräch
 
-<img src="Simulator/live-vogel-46.png" width="180" alt="Vogel und Beispieltext beim Zuhören"> <img src="Simulator/live-eichhoernchen-46.png" width="180" alt="Eichhörnchen und Beispielantwort">
+<img src="Simulator/live-zuhoeren-40-14.png" width="162" alt="Lumi hört auf der kleinen Watch zu"> <img src="Simulator/live-antwort-40-14.png" width="162" alt="Antwort im selben Textbereich">
 
-Die beiden Bilder zeigen die stumme Layoutvorschau im Simulator mit vorgegebenem Text.
+*Zwei stumme Simulatoransichten mit vorgegebenen Zuständen. Die Figur und die Tasten bleiben an ihrem Platz. Während du sprichst, ersetzt Lumi den Text nicht bei jedem neu erkannten Wort. Die fertige Antwort bleibt im Textbereich lesbar. Längere Antworten lassen sich dort von Hand scrollen.*
 
-Auf der Watch in **Lumi Live** den **Ton** einschalten, **Lokal starten** wählen und den Mikrofonzugriff erlauben. Sobald „Höre zu“ erscheint, sprich in normalem Tempo.
+Schalte auf der Watch in **Lumi Live** den **Ton** ein, wähle **Lokal starten** und erlaube den Mikrofonzugriff. Wenn **Sprich einfach** erscheint, kannst du loslegen. Beim Sprechen zeigt Lumi **Höre zu**.
 
 | Du | Erwartete Reaktion |
 | --- | --- |
@@ -69,10 +73,10 @@ Auf der Watch in **Lumi Live** den **Ton** einschalten, **Lokal starten** wähle
 
 Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus deiner Stimme macht, ist noch offen.
 
-- **Unterbrechen** geht über einen Tipp auf die Figur, auch während Lumi überlegt. Bei aktivem Echofilter kannst du dazwischenreden. Ist kein Echofilter verfügbar, pausiert die Eingabe beim Abspielen. Dann steht im lokalen Modus „Tippen“ unter der Anzeige.
+- **Unterbrechen** geht über einen Tipp auf die Figur, auch während Lumi überlegt. Bei aktivem Echofilter kannst du dazwischenreden. Ist kein Echofilter verfügbar, pausiert die Eingabe beim Abspielen.
 - **Stummschalten** mit der Mikrofontaste links. Eine angefangene Eingabe wird verworfen. Die Sitzung bleibt offen. Tippe erneut, um weiterzusprechen.
 - **Beenden** mit der roten Taste rechts. Auf dem iPhone geht das auch in **Lumi Live → Live auf der Uhr beenden**. Wenn du Lumi verlässt oder die Verbindung abreißt, endet das Gespräch. Es gibt keinen automatischen Neustart.
-- **Stimme und Tempo** änderst du unter **Stimmen**. Standardmäßig wählt Lumi bevorzugt die passende regionale Variante in der höchsten verfügbaren Qualität. Wenn Lumi zu früh antwortet, wähle eine längere Sprechpause. Für die Erkennung eines einzelnen Beitrags in Live sind bis zu 24 Sekunden vorgesehen.
+- **Stimme und Tempo** änderst du unter **Stimmen**. Bei der automatischen Apple-Stimme zählt zuerst die höchste installierte Qualität in dieser Sprache und dann die gewünschte Region. Deine eigene Auswahl hat Vorrang. Wenn Lumi zu früh antwortet, wähle eine längere Sprechpause. Für die Erkennung eines einzelnen Beitrags in Live sind bis zu 24 Sekunden vorgesehen.
 
 ## Wenn der Mikrofonstart stockt
 
@@ -90,9 +94,17 @@ Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus dein
 
 <img src="Simulator/sprachpaare-40.png" width="146" alt="Zwei Sprachpaare auf der kleinen Watch"> <img src="Simulator/sprachpaare-46.png" width="183" alt="Zwei Sprachpaare auf der großen Watch"> <img src="Simulator/sprachpaare-iphone.png" width="145" alt="Dieselben Sprachpaare im Textmodus des iPhones">
 
-1. **Auf dem iPhone** müssen Deutsch und Englisch für die lokale Spracherkennung verfügbar sein. Lade auf der Startseite unter **Sprachpakete für Übersetzungen** das Paar **Deutsch ↔ Englisch** für freie Sätze. Die eingebauten Reisesätze sind schon da.
-2. **Auf der Watch** links auf **Übersetzen** tippen und **Deutsch ↔ Englisch** wählen. Wenn beide einverstanden sind, **Ton** einschalten und **Lokal starten** wählen. Auch Englisch darf zuerst gesprochen werden.
-3. **Einen Satz sprechen, kurz pausieren und die Übersetzung abwarten.** Eine Person kann mehrere Sätze nacheinander sagen. Die Reihenfolge ist frei.
+1. **Auf dem iPhone** öffnest du **Lumi → Übersetzen einrichten**. Schalte die Watch-Verbindung ein. Erlaube die lokale Spracherkennung und prüfe Deutsch und Englisch. Für die Eingabe kann auch eine passende regionale Variante wie Englisch (USA) verwendet werden.
+2. **Für freie Sätze** lädst du im selben Bildschirm unter **Sprachpakete für Übersetzungen** das Paar **Deutsch ↔ Englisch**. Die Erkennung und die eigentliche Übersetzung brauchen unterschiedliche Daten. Die eingebauten Reisesätze kannst du sofort im Satzbuch lesen.
+3. **Auf der Watch** links auf **Übersetzen** tippen und **Deutsch ↔ Englisch** wählen. Die Uhr fragt die verfügbaren Sprachen ab. Schalte den Ton ein. Wenn beide der Übertragung ihrer Sprache zum gekoppelten iPhone zustimmen, tippe auf **Übersetzen starten**. Die rote Taste beendet die Sitzung.
+4. **Einen Satz sprechen, kurz pausieren und die Übersetzung abwarten.** Sind beide Eingabesprachen verfügbar, darf auch Englisch anfangen. Die nächste Person kann in jeder der beiden Sprachen fortfahren.
+
+<img src="Simulator/dolmetscher-bereit-40-14.png" width="162" alt="Deutsch und Englisch bereit"> <img src="Simulator/dolmetscher-einseitig-40-14.png" width="162" alt="Nur Deutsch nach Englisch bereit"> <img src="Simulator/dolmetscher-hilfe-40-14.png" width="162" alt="Hinweis zum Öffnen der App auf dem iPhone">
+
+*Stumme Layoutbeispiele der 40-mm-Watch. Die ersten beiden Ansichten verwenden vorgegebene Sprachverfügbarkeiten.*
+
+- **Nur DE → EN** bedeutet, dass Lumi momentan nur Deutsch erkennen kann. Du kannst damit schon starten. Für Englisch in der Gegenrichtung öffne **Übersetzen einrichten** auf dem iPhone, aktiviere dort die englische Erkennung und prüfe die Verbindung auf der Watch erneut. Der umgekehrte Fall funktioniert entsprechend.
+- **Eine Anweisung anstelle der Starttaste** zeigt die fehlende Voraussetzung. Folge dem Hinweis und tippe bei Bedarf auf **Ton einschalten** oder **Erneut prüfen**. Mit **Ein Satz & Text** kannst du weiterhin schreiben. Bei großen Schriftgrößen oder dem zusätzlichen Hinweis zu **Länger aktiv** musst du eventuell etwas scrollen.
 
 | Eingabe | Lumi übersetzt |
 | --- | --- |
@@ -100,9 +112,9 @@ Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus dein
 | Von welchem Gleis fährt der Anschlusszug ab? | Which platform does the connecting train leave from? |
 | Yes, but you'll need to change at Reading. | Ja, aber steigen Sie in Reading um. |
 
-<img src="Simulator/dolmetscher-40.png" width="146" alt="Lokaler Start auf der kleinen Watch"> <img src="Simulator/laenger-aktiv-40.png" width="146" alt="Hinweis zum Mikrofon bei gesenktem Arm"> <img src="Simulator/sprache-rueckfrage-40.png" width="146" alt="Einmalige Wahl zwischen Deutsch und Englisch">
+<img src="Simulator/iphone-uebersetzen-14.png" width="186" alt="Einrichtung auf dem iPhone"> <img src="Simulator/sprache-rueckfrage-40.png" width="146" alt="Rückfrage für einen Satz">
 
-*Das Beispiel zeigt eine Uhr mit ausgeschaltetem Ton. Ist „Lokal starten“ grau, nach unten zum Hinweis scrollen. Die letzte Ansicht zeigt eine simulierte Rückfrage.*
+*Links ist die Einrichtung vor der Freigabe auf einem Simulator ohne verfügbare Übersetzungspakete zu sehen. Rechts siehst du eine simulierte Rückfrage.*
 
 **„Sprache?“** bedeutet, dass Lumi diesen Satz nicht sicher zuordnen konnte. Die Eingabe pausiert. Tippe auf die Sprache, die gerade gesprochen wurde, oder bei Live auf **Wiederholen**. Die Auswahl gilt für genau einen Satz. Das Wort „Stop“ allein kann Teil der Übersetzung sein. Die rote Taste beendet die Sitzung zuverlässig.
 
@@ -168,12 +180,12 @@ Für **Lokal starten** wartet die Uhr nach dem Berechtigungsdialog, bis Lumi wie
 
 Das iPhone liefert auch erkannte Texte auf dem Antwortweg der Uhr zurück. Dafür braucht es keine zweite, vom iPhone ausgehende Verbindung. Für die Zuordnung prüft Lumi die Kennungen von Sitzung und Beitrag sowie die Nachrichtenfolge. Beim Auflegen am iPhone erhält die Uhr nach Möglichkeit sofort ein Stoppsignal. Als Absicherung weist das iPhone die nächste Nachricht der Uhr zurück. Auch in Sprechpausen prüft die Uhr die Verbindung alle drei Sekunden.
 
-Die Watch erkennt den Redebeginn und hält 240 ms Vorlauf im Speicher, damit der erste Laut erhalten bleibt. Sie schickt kurze Abschnitte unmittelbar über [WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata%28_%3Areplyhandler%3Aerrorhandler%3A%29) an das iPhone. Das iPhone verlangt lokale Spracherkennung. Zwischenstände sind nur für Textanzeige und Pausensteuerung bestimmt. Erst ein bestätigter Satz kann einen Befehl auslösen.
+Die Watch erkennt den Redebeginn und hält 240 ms Vorlauf im Speicher, damit der erste Laut erhalten bleibt. Sie schickt kurze Abschnitte unmittelbar über [WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata%28_%3Areplyhandler%3Aerrorhandler%3A%29) an das iPhone. Das iPhone verlangt lokale Spracherkennung. Zwischenstände der Erkennung helfen bei der Pausensteuerung. In der Live-Ansicht bleibt der Platz für die Antwort frei. Erst ein bestätigter Satz kann einen Befehl auslösen.
 
 Endet die Erkennung vorzeitig, kann das iPhone denselben vollständigen Satz einmal lokal aus dem begrenzten Arbeitsspeicher neu auswerten. Auf beiden Wegen prüft Lumi, ob Daten für [lokales Diktat](https://developer.apple.com/documentation/speech/dictationtranscriber) installiert sind. Sind sie vorhanden, kann der [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer) diesen Schritt übernehmen. Einen [Download der Diktatsprache](https://developer.apple.com/documentation/speech/assetinventory) startet Lumi nur über **Laden**. In **Ein Satz** bleibt die temporäre Datei bis zum Ende der Verarbeitung lesbar. Danach wird sie auch bei Abbruch oder Fehler entfernt.
 
-Für den Dolmetscher prüft das iPhone denselben Beitrag nacheinander in beiden Sprachen. [Apples Spracherkennung](https://developer.apple.com/documentation/speech/sfspeechrecognizer) ist pro Instanz auf eine Sprache eingestellt. Der erste Durchgang beginnt beim Sprechen. Der zweite verwendet nach dem Satzende denselben begrenzten Speicherpuffer. Danach wird der Puffer verworfen. In **Ein Satz** verwenden beide Durchgänge dieselbe temporäre Datei. Mögliche Texte werden anhand des Satzbuchs, [Sprachwahrscheinlichkeiten](https://developer.apple.com/documentation/naturallanguage/nllanguagerecognizer) und der Erkennungswerte verglichen. Eine unklare Wahl pausiert die Eingabe. Zwei Durchgänge können zusätzliche Wartezeit verursachen. Die tatsächliche Erkennungsqualität und Wartezeit müssen noch mit gesprochenen Sätzen geprüft werden.
+Im automatischen Dolmetschmodus prüft das iPhone denselben Beitrag nacheinander in beiden Sprachen. Bei nur einer verfügbaren Eingabesprache nutzt Live ausschließlich diese Richtung. [Apples Spracherkennung](https://developer.apple.com/documentation/speech/sfspeechrecognizer) ist pro Instanz auf eine Sprache eingestellt. Der erste Durchgang beginnt beim Sprechen. Der zweite verwendet nach dem Satzende denselben begrenzten Speicherpuffer. Danach wird der Puffer verworfen. In **Ein Satz** verwenden beide Durchgänge dieselbe temporäre Datei. Mögliche Texte werden anhand des Satzbuchs, [Sprachwahrscheinlichkeiten](https://developer.apple.com/documentation/naturallanguage/nllanguagerecognizer) und der Erkennungswerte verglichen. Eine unklare Wahl pausiert die Eingabe. Zwei Durchgänge können zusätzliche Wartezeit verursachen. Die tatsächliche Erkennungsqualität und Wartezeit müssen noch mit gesprochenen Sätzen geprüft werden.
 
-Bei einem lokal erzeugten iPhone-Text kann Lumi einen stabilen ersten Satz vorab sprechen. Die lokale Watch-KI erzeugt eine kurze Antwort. Die Mundbewegung orientiert sich am jeweiligen Wiedergabepuffer. Das iPhone und die Watch verwerfen alte Sitzungskennungen. Ausstehende Beiträge werden nach Trennung nicht nachgesendet. Die Gesprächsdaten bleiben im Arbeitsspeicher. Gewollte Änderungen wie Einträge auf der Packliste bleiben auf der Watch gespeichert.
+Bei einem lokal erzeugten iPhone-Text kann Lumi einen stabilen ersten Satz vorab sprechen. Die lokale Watch-KI erzeugt eine kurze Antwort. Die Mundbewegung orientiert sich am jeweiligen Wiedergabepuffer. Das iPhone und die Watch verwerfen alte Sitzungskennungen. Ausstehende Beiträge werden nach Trennung nicht nachgesendet. Die Live-Eingabe bleibt im Arbeitsspeicher. Für die [optionale KI-Stimme](STIMME.md) verwenden beide Geräte kurzzeitig geschützte Dateien. Gewollte Änderungen wie Einträge auf der Packliste bleiben auf der Watch gespeichert.
 
 **OpenAI Live** ist ein [gesonderter Internetmodus](../Service/LIVE.md) mit zusätzlichen Kosten und einer KI-Stimme. Nur bei ausdrücklicher Auswahl geht das laufende Mikrofonsignal über das iPhone direkt an OpenAI. Die Verbindung zum Anbieter liegt wegen der [Netzwerkbedingungen von watchOS](https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchOS) auf dem iPhone. Die Watch bleibt für die Bedienung und Wiedergabe zuständig. In diesem Modus beendet die **rote Taste** das Gespräch. Lokale Listenbefehle und der lokale Sprachbefehl zum Beenden stehen dort nicht zur Verfügung.

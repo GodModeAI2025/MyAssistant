@@ -1,5 +1,45 @@
 # Lumi 0.3.0 · Prüfstand vom 16. Dezember 2026
 
+## Build 14 auf dem Mac
+
+**Ohne Ton geprüft.** Die Tests haben weder Mikrofon und Spracherkennung noch Sprachsynthese, Wiedergabe oder externe KI-Anbieter gestartet. Die KI-Stimme wurde im Simulator nicht freigeschaltet. Für eine Bewertung von Klang, Latenz, Echo und Erkennung braucht es das echte Gerätepaar. Die Übersetzung freier Sätze mit den Apple-Sprachpaketen ist ebenfalls offen.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Swift und Xcode | Je 118 Tests in 20 Testsuiten bestanden im Debug- und im Release-Lauf mit ausgeschlossener Audiosuite. Der Release-Lauf nutzte einen frischen Git-Export. Die Simulator-Builds für Watch und iPhone waren erfolgreich. |
+| [Signiertes Archiv](../Tools/check-archive.py) | iPhone, Watch und Komplikationen tragen 0.3.0 (14). Die Watch-App enthält beide Architekturen und belegt vor der gerätespezifischen Verkleinerung 70.612.311 Bytes. Die Modellgewichte liegen nur im iPhone-Paket. Die Prüfung umfasst Signaturen, Bildfolgen, Berechtigungstexte, Lizenzdateien und den Ausschluss der Debug-Schalter. |
+| [Bewegung](ANIMATIONEN.md) | [21 × 21 direkte Übergänge pro Tier](../Tests/MotionTransitionTests.swift), einschließlich Wiederholungen und Rückkehr zur bewegten Ruhepose. Zusätzliche Tests unterbrechen laufende Wechsel nach 85 und 100 ms. |
+| [Bildpuffer](../Tests/MotionFrameTests.swift) | 2.304 Zeichnungen für die Watch und 2.304 weitere für das iPhone geprüft. Auf dem Mac benötigte die separate Dekodierung im 95. Perzentil 2,81 bzw. 2,36 ms je Bild. Diese Werte messen keine Displayfrequenz. |
+| Watch und iPhone | Vogel und Eichhörnchen in der Galerie unterbrochen, eine Folge über die Listentaste gewählt und Szenen wiederholt. Beide Simulatoren kamen zur Ruhepose zurück. |
+| [Übersetzen](LIVE.md#zu-zweit-übersetzen) | Auf 40 und 46 mm waren im stummen Test mit vorgegebenen Bereitschaftszuständen sowohl die zweisprachige Nachfrage als auch die Starttaste ohne Scrollen zu sehen. Bei nur einer Sprache wurde die Richtung angezeigt. Ohne Verbindung erschien der Grund anstelle einer inaktiven Starttaste. |
+| Live-Layout | Auf 40 mm hatten die Figur und die Bedienelemente beim Zuhören und Antworten dieselben Positionen. Auf dem iPhone waren Einrichtung und Lizenz aufrufbar. Die Übersetzungspakete meldeten im Simulator „Nicht verfügbar“. |
+| [KI-Stimme](STIMME.md) | Der Abruf in einen leeren Ordner, alle 28 Dateiprüfsummen, vier statische Core-ML-Schnittstellen und zehn Profile bestanden die Prüfung. [Metadaten und Textaufbereitung](../Tests/VoiceRoutingTests.swift) wurden getrennt getestet. Keine Inferenz mit dem Stimmmodell. |
+| Verbindungslogik | 20 [lokale Steuernachrichten](../Tools/CheckLiveControl.swift) und 11 [simulierte Start- und Abbruchfälle](../Tools/CheckWatchStart.swift) bestanden. |
+| Dienst und Webseite | Zehn Tests mit simulierten Anbietern. 169 WebP-Dateien und lokale Links in acht Anleitungen geprüft. Die lokale Webvorschau lief mit beiden Tieren, drei Beispielen, schnellem Antippen während des Ausblendens und reduzierter Bewegung bei 390 und 1.280 Pixeln Breite. |
+
+Drei Fehler ließen sich in Tests vor dem jeweiligen Fix reproduzieren. Beim Wechsel vom Buch zu Bauklötzen konnte ein Buchrand stehen bleiben. Ab dem fünften schnellen Wechsel fiel ein noch sichtbares Bild sofort weg. Beim Auslaufen verwarf der Puffer bereits berechnete Bilder und forderte sie erneut an. Die Regressionstests decken alle drei Fälle ab.
+
+### Messung der Übergänge
+
+Der [stumme Durchlauf](ANIMATIONEN.md#bewegung-auf-beiden-geräten-prüfen) spielt 21 Ziele, neun schnelle Unterbrechungen und eine vollständige Leseszene ab. Während der Messung gab es weder Bildschirmfotos noch simulierte Bedienung.
+
+| Simulator | Figur | Aktualisierungen | Dauer | p95 | Maximum | Abstände über 55 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Watch SE 3, 40 mm | Vogel | 1383 | 23,260 s | 17 ms | 47 ms | 0 |
+| Watch SE 3, 40 mm | Eichhörnchen | 1381 | 23,216 s | 17 ms | 37 ms | 0 |
+| iPhone 18 Pro Max | Vogel | 1407 | 23,199 s | 17 ms | 29 ms | 0 |
+| iPhone 18 Pro Max | Eichhörnchen | 1409 | 23,183 s | 17 ms | 33 ms | 0 |
+
+Die Tabelle bezieht sich auf die Zeitleiste der Galerie. 95 Prozent ihrer Aktualisierungsabstände lagen bei oder unter dem Wert in der Spalte p95. Die Konsole erfasst die Wechsel der einzelnen Zeichnungen zusätzlich. Für aktive Bilder stehen dort Einträge mit `active-`. Die übrigen Einträge enthalten auch das absichtliche Abbremsen beim Ausblenden. Der größte gemessene Abstand zwischen zwei neuen Bildobjekten einer aktiven Folge betrug auf der simulierten Watch 35 ms, auf dem simulierten iPhone 29 ms.
+
+Die Startansichten lassen sich im Debug-Simulator mit `LUMI_SILENT=1` und jeweils einem Wert für `LUMI_EXAMPLE` öffnen. `pairLayout` zeigt beide Eingabesprachen, `oneWayLayout` eine Eingabesprache und `pairBlockedLayout` den echten Verbindungsstatus bei ausgeschaltetem Ton. Die Startfunktion ist im stummen Simulator abgesichert.
+
+```sh
+swift test --skip AudioTests
+swift test -c release --skip AudioTests
+python3 Tools/prepare-voice.py --verify-only
+```
+
 ## Build 13 auf dem Mac
 
 Beim Einschalten der Aufnahme fror die Uhr laut Rückmeldung ein. Ein Protokoll des Hängers von dieser Uhr lag nicht vor. Ein Mac-Test mit künstlich verzögerten Systemantworten zeigte drei Fehler im bisherigen Ablauf. Beim Einrichten und Freigeben gelang es in beiden Fällen nicht, innerhalb von 500 ms ein Ereignis auf dem Hauptthread zu bearbeiten. Nach Abbruch konnte ein neuer Start außerdem auf die ausbleibende Antwort des alten warten.
@@ -71,6 +111,7 @@ Für die Warteanzeigen im Watch-Simulator im Debug-Schema `LUMI_SILENT=1` und `L
 mkdir -p .build
 swiftc -parse-as-library -swift-version 6 -O Phone/PhoneLive.swift \
     Shared/BilingualTranscript.swift Shared/LiveLifetime.swift Shared/LiveProtocol.swift \
+    Shared/VoiceProtocol.swift Shared/VoiceText.swift Shared/OfflineLocale.swift \
     Shared/LocalLiveReply.swift Shared/Relay.swift Tools/CheckLiveControl.swift \
     -o .build/CheckLiveControl
 .build/CheckLiveControl
@@ -221,7 +262,7 @@ Seit Build 7 entfällt das [Umordnen der Gewichte im Arbeitsspeicher](../Vendor/
 4. Bei einer unterstützten arm64-Watch die iPhone-Verbindung ausschalten und **Drei Farben** ausprobieren. Erwartete Quelle ist **Watch · LFM2.5**. Unter **… → Antwortzeit** einmal nach einem Kaltstart und einmal im selben Gespräch messen.
 5. Die **Watch-Verbindung** einschalten. Auf der wachen Watch-Startseite einen Entwurf über **Frage an die Watch** empfangen, verwerfen und anschließend einen zweiten bestätigen. Auf einem unterstützten iPhone mit Apple Intelligence die Gegenrichtung über **Lumi → KI-Modell → Automatisch** testen. Quelle nach unten scrollen, falls nötig.
 6. Unter **Übersetzen → Deutsch ↔ Englisch → Ein Satz & Text** über die Tastatur „Könnten wir bitte die Rechnung bekommen?“ übersetzen. Die Übersetzung als Karte speichern. Im selben Paar erst „Together, please.“ und dann „What would you recommend?“ eingeben. Beide Ausgaben sollten auf Deutsch sein. Bei „Hotel“ die Rückfrage prüfen. In der Packliste einen Punkt abhaken und nach einem Neustart kontrollieren.
-7. In der Galerie beide Figuren, die drei Varianten eines Gefühls und die vier Schüttelszenen ansehen. Die Reaktionen sind auch ohne Schütteln erreichbar.
+7. In der Galerie bei beiden Tieren mitten im Lesen auf die Figur tippen. Über die Liste im Wechsel **Bauen**, **Kopfüber** und **Jubeln** wählen. Dann **Noch mal** drücken. Achte beim Auslaufen auf Hände oder Flügel, Blick und Leitung.
 8. Die Komplikationen auf einem Testzifferblatt hinzufügen und jedes Ziel öffnen. Beim Absenken der Uhr sollten Gesprächsinhalte verschwinden.
 9. Bei ausgeschaltetem Ton auf der Uhr **Lumi → Lumi Live → Verbindung prüfen** wählen. Das gekoppelte iPhone sollte mit seinem Freigabestatus antworten. Ohne Gegenstück muss ein Hinweis erscheinen. Für diesen Schritt ist keine Sprachfreigabe erforderlich.
 

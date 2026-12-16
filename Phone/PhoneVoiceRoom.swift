@@ -43,6 +43,9 @@ struct PhoneVoiceRoom: View {
                     PhoneVoiceStage(call: call, animal: animal)
                         .frame(height: height)
                     if call.active {
+                        if let voice = call.activeVoice ?? relay.voiceStyle.map({ "KI-Stimme " + $0 }) {
+                            Text(voice).font(.footnote.weight(.medium)).foregroundStyle(Color.lagoon)
+                        }
                         PhoneCaptions(call: call, language: language)
                     } else {
                         PhoneVoiceSetup(device: device, relay: relay, call: call, language: $language)
@@ -51,7 +54,7 @@ struct PhoneVoiceRoom: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 16)
-                .frame(minHeight: space.size.height, alignment: .center)
+                .frame(minHeight: space.size.height, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -111,21 +114,15 @@ private struct PhoneVoiceStage: View {
 
     var body: some View {
         Button(action: call.interrupt) {
-            ZStack {
-                if let scene = call.scene {
-                    PerformanceView(animal: animal, performance: scene, start: call.motionStart, variant: call.variant)
-                } else {
-                    let still = reduced || lifecycle != .active
-                    TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: still)) { tick in
-                        let time = max(0, tick.date.timeIntervalSince(call.motionStart))
-                        let gesture = call.pose.hasFrames && !still
-                            ? WorkingGesture(call.pose, animal: animal, variant: call.variant, elapsed: time) : nil
-                        AnimalFrame(animal: animal, pose: gesture?.pose ?? call.pose,
-                                    duration: gesture?.duration ?? 1.3, time: gesture?.time ?? time,
-                                    clock: still ? 0 : CompanionTiming.clock(tick.date),
-                                    amplitude: call.mouth, still: still)
-                    }
-                }
+            let still = reduced || lifecycle != .active
+            TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: still)) { tick in
+                let time = max(0, tick.date.timeIntervalSince(call.motionStart))
+                let gesture = call.scene == nil && call.pose.hasFrames && !still
+                    ? WorkingGesture(call.pose, animal: animal, variant: call.variant, elapsed: time) : nil
+                AnimalFrame(animal: animal, pose: gesture?.pose ?? call.pose,
+                            duration: gesture?.duration ?? 1.3, time: gesture?.time ?? time,
+                            clock: still ? 0 : CompanionTiming.clock(tick.date),
+                            amplitude: call.mouth, still: still, performance: call.scene, variant: call.variant)
             }
             .contentShape(Rectangle())
         }
@@ -184,10 +181,17 @@ private struct PhoneVoiceSetup: View {
                 .buttonStyle(.bordered)
             } else if let language {
                 Text(language.pairName).font(.headline)
-                Text("Sprecht abwechselnd in einer der beiden Sprachen. Lumi erkennt die Richtung bei jedem Satz neu. Startet erst, wenn alle einverstanden sind.")
-                    .foregroundStyle(.white.opacity(0.82))
-                Text("Für freie Sätze das Sprachpaar auf der Startseite laden.")
-                    .font(.footnote).foregroundStyle(.white.opacity(0.7))
+                let mode = InterpreterInput(other: language.localeID, installed: device.speechLanguages.map(\.rawValue))
+                if mode == .german || mode == .other {
+                    Text(mode == .german ? "Deutsch → \(language.title)" : "\(language.title) → Deutsch")
+                        .foregroundStyle(Color.lagoon)
+                    Text("Für beide Richtungen die zweite Diktatsprache laden.")
+                } else {
+                    Text("Lumi erkennt die Richtung bei jedem Satz neu.")
+                }
+                Text("Startet erst, wenn alle einverstanden sind.")
+                    .font(.footnote).foregroundStyle(.white.opacity(0.82))
+                InterpreterLink(device: device, relay: relay).foregroundStyle(Color.lagoon)
             } else {
                 Text("Sag zum Beispiel „Wie geht’s dir?“ und sprich danach einfach weiter.")
                     .foregroundStyle(.white.opacity(0.86))
@@ -195,10 +199,11 @@ private struct PhoneVoiceSetup: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.lagoon)
             }
+            VoiceSetupLink(relay: relay).foregroundStyle(Color.lagoon)
             Text("Ohne Watch und ohne Cloud. Erst beim Start fragt Lumi nach der Freigabe. Beim Verlassen endet das Gespräch.")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.7))
-            if device.permission == .authorized {
+            if language == nil, device.permission == .authorized {
                 NavigationLink {
                     DictationSetup(device: device)
                 } label: {
@@ -219,6 +224,15 @@ private struct PhoneVoiceSetup: View {
 private struct PhoneCaptions: View {
     let call: PhoneVoice
     let language: TravelLanguage?
+
+    private var listeningText: String {
+        guard let language else { return "Sprich einfach los." }
+        switch call.interpreter {
+        case .german: return "Deutsch → \(language.title)"
+        case .other: return "\(language.title) → Deutsch"
+        default: return language.pairName
+        }
+    }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -255,7 +269,7 @@ private struct PhoneCaptions: View {
                 if let notice = call.notice {
                     Text(notice)
                 } else if call.inputText.isEmpty && call.answerText.isEmpty && call.phase == .listening && !call.muted {
-                    Text(language?.pairName ?? "Sprich einfach los.")
+                    Text(listeningText)
                         .font(.title3.weight(.semibold))
                 }
                 if call.dialog.interruptible {

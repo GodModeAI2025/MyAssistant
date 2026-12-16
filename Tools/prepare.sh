@@ -74,3 +74,4 @@ else
     check "$target" "$sha"
 fi
 echo "$model OK"
+python3 Tools/prepare-voice.py

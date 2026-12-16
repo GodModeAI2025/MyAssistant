@@ -8,7 +8,61 @@ const layers = ["body", "face", "tail"].map(byId);
 const hero = byId("greet");
 const jump = byId("jump");
 let animal = "bird";
-let frameRequest, blinkTimer, resetTimer, revision = 0;
+let frameRequest, blinkTimer, resetTimer, revision = 0, selection = 0;
+const lengths = {think:90,read:97,write:100,build:109,joy:90,count:90};
+const sheets = new Map();
+
+async function sheet(action) {
+  const url = media(action + "-sheet");
+  if (!sheets.has(url)) {
+    if (sheets.size >= 2) sheets.delete(sheets.keys().next().value);
+    const image = new Image();
+    image.src = url;
+    sheets.set(url, image.decode().then(() => image).catch(error => {
+      sheets.delete(url);
+      throw error;
+    }));
+  }
+  return sheets.get(url);
+}
+
+function ease(t) {
+  const x = Math.min(1, Math.max(0, t));
+  return x*x*x*(10+x*(6*x-15));
+}
+
+// Sample the original 30 Hz drawings by elapsed time. A second tap takes
+// the visible frame as its starting point, even during an existing handoff.
+function sequence(canvas, image, action, previous, sourceOpacity = 1) {
+  const pen = canvas.getContext("2d");
+  const source = document.createElement("canvas");
+  const size = source.width = source.height = canvas.width;
+  if (previous) {
+    const saved = source.getContext("2d");
+    saved.globalAlpha = sourceOpacity;
+    saved.drawImage(previous, 0, 0, size, size);
+  }
+  const started = performance.now();
+  const length = lengths[action];
+  const tile = image.naturalWidth/10;
+  return time => {
+    const elapsed = Math.max(0, time - started);
+    const index = Math.floor(elapsed * .03);
+    if (index >= length) return false;
+    const blend = ease(elapsed/290);
+    pen.clearRect(0, 0, size, size);
+    if (blend < 1 && previous) {
+      pen.globalAlpha = 1 - blend;
+      pen.drawImage(source, 0, 0);
+    }
+    pen.globalCompositeOperation = "lighter";
+    pen.globalAlpha = blend;
+    pen.drawImage(image, (index%10)*tile, Math.floor(index/10)*tile, tile, tile, 0, 0, size, size);
+    pen.globalAlpha = 1;
+    pen.globalCompositeOperation = "source-over";
+    return true;
+  };
+}
 const media = name => "media/" + animal + "/" + name + ".webp";
 const cache = new Map();
 const acts = {joy:"Jubel",build:"Bauen",think:"Denken",write:"Schreiben",read:"Lesen",count:"Rechnen"};
@@ -28,7 +82,7 @@ function chooseAct() {
 
 function preload(url) {
   if (!cache.has(url)) {
-    // Keep at most three decoded actions plus the idle layers.
+    // The full motion sheets have their own bounded cache.
     if (cache.size >= 44) cache.delete(cache.keys().next().value);
     const img = new Image();
     img.src = url;
@@ -69,6 +123,7 @@ function idle() {
   cancelAnimationFrame(frameRequest);
   clearTimeout(resetTimer);
   jump.hidden = true;
+  jump.style.opacity = "1";
   byId("tail").hidden = animal !== "squirrel";
   if (animal === "squirrel") byId("tail").src = media("tail");
   byId("body").hidden = byId("face").hidden = false;
@@ -78,32 +133,46 @@ function idle() {
   glance();
 }
 async function greet() {
-  idle();
-  const version = revision;
+  const selected = ++selection;
   const action = chooseAct();
-  const frames = reduceMotion.matches ? [action === "joy" ? 5 : 10] : Array.from({length:12},(_,i) => i);
-  let images;
-  try { images = await Promise.all(frames.map(i => preload(media(action + i)))); }
-  catch { if (version === revision) idle(); return; }
-  if (version !== revision || document.hidden) return;
+  const still = reduceMotion.matches;
+  let image;
+  try { image = await (still ? preload(media(action + (action === "joy" ? 5 : 10))) : sheet(action)); }
+  catch { if (selected === selection) idle(); return; }
+  if (selected !== selection || document.hidden) return;
+  const version = ++revision;
+  cancelAnimationFrame(frameRequest);
+  clearTimeout(resetTimer);
   clearTimeout(blinkTimer);
   byId("pose").textContent = acts[action];
-  for (const layer of layers) layer.hidden = true;
-  jump.src = images[0].src;
+  // A tap can arrive while a book is already fading back to the idle
+  // layers. Keep the *displayed* alpha and the layers below that drawing.
+  const previous = jump.hidden ? null : jump;
+  const fromRig = !byId("body").hidden;
+  const paint = sequence(jump, image, action, previous, Number(jump.style.opacity || 1));
   jump.hidden = false;
-  if (reduceMotion.matches) {
+  jump.style.opacity = "1";
+  if (still) {
+    for (const layer of layers) layer.hidden = true;
+    const pen = jump.getContext("2d");
+    pen.clearRect(0,0,352,352);
+    pen.drawImage(image,0,0,352,352);
     resetTimer = setTimeout(idle, 1300);
     return;
   }
   const start = performance.now();
   function draw(time) {
     if (version !== revision) return;
-    const frame = Math.max(0, Math.floor((time - start) / (action === "joy" ? 135 : 193)));
-    if (frame >= images.length) { idle(); return; }
-    if (jump.src !== images[frame].src) jump.src = images[frame].src;
+    if (!paint(time)) { idle(); return; }
+    const t = Math.max(0, time - start);
+    const remaining = lengths[action]/.03 - t;
+    const leaving = ease(1 - remaining/310);
+    const showRig = (fromRig && t < 290) || remaining < 310;
+    for (const layer of layers) layer.hidden = !showRig || (layer.id === "tail" && animal !== "squirrel");
+    jump.style.opacity = String(1 - leaving);
     frameRequest = requestAnimationFrame(draw);
   }
-  frameRequest = requestAnimationFrame(draw);
+  draw(start);
 }
 const examples = {
   travel: [
@@ -125,19 +194,27 @@ const examples = {
   ]
 };
 let demo = "travel", step = 0, scene = 0, actFrame;
-async function animateExample(action, version) {
+const exampleMotion = byId("exampleMotion");
+function stillExample(frame) {
+  exampleMotion.hidden = true;
+  byId("act").src = media(frame);
+  byId("act").hidden = false;
+}
+async function animateExample(action, version, fallback) {
   try {
-    const frames = await Promise.all(Array.from({length:12}, (_,i) => preload(media(action+i))));
-    const start = performance.now();
+    const image = await sheet(action);
+    if (scene !== version || reduceMotion.matches || document.hidden) return;
+    const previous = exampleMotion.hidden ? byId("act") : exampleMotion;
+    const paint = sequence(exampleMotion, image, action, previous);
+    exampleMotion.hidden = false;
+    byId("act").hidden = true;
     function advance(time) {
       if (scene !== version || reduceMotion.matches || document.hidden) return;
-      const i = Math.max(0, Math.floor((time - start) / 160));
-      if (i >= frames.length) return;
-      if (byId("act").src !== frames[i].src) byId("act").src = frames[i].src;
-      actFrame = requestAnimationFrame(advance);
+      if (paint(time)) actFrame = requestAnimationFrame(advance);
+      else byId("act").alt = "Lumi ruht auf der Leitung";
     }
     actFrame = requestAnimationFrame(advance);
-  } catch { /* The original still remains visible if an extra frame fails to load. */ }
+  } catch { if (version === scene) stillExample(fallback); }
 }
 function render(animate = true) {
   scene++;
@@ -147,19 +224,19 @@ function render(animate = true) {
   byId("question").textContent = question;
   byId("answer").lang = to;
   byId("answer").textContent = answer;
-  byId("act").src = media(frame);
   byId("act").alt = "Lumi " + description;
   byId("next").querySelector("span").textContent = next;
   byId("next-symbol").setAttribute("href", step === examples[demo].length-1 ? "#replay" : "#arrow");
   if (animate && !reduceMotion.matches && byId("answer").animate) {
-    animateExample(frame.replace(/\d+$/, ""), scene);
+    animateExample(frame.replace(/\d+$/, ""), scene, frame);
     byId("answer").animate([{opacity:0,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],
                            {duration:280,easing:"ease-out"});
-  }
+  } else stillExample(frame);
 }
 hero.addEventListener("click",greet);
 animalButtons.forEach(button => button.addEventListener("click", () => {
   if (button.dataset.animal === animal) { greet(); return; }
+  selection++;
   animal = button.dataset.animal;
   animalButtons.forEach(b => b.setAttribute("aria-pressed", String(b===button)));
   bag = [];
@@ -191,8 +268,8 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click
   if (target?.tagName === "DETAILS") target.open = true;
 }));
 window.addEventListener("hashchange",openDetail);
-document.addEventListener("visibilitychange",() => { showClock(); idle(); });
-reduceMotion.addEventListener("change",idle);
+document.addEventListener("visibilitychange",() => { selection++; showClock(); idle(); render(false); });
+reduceMotion.addEventListener("change",() => { selection++; idle(); render(false); });
 showClock();
 setInterval(showClock, 15000);
 idle();

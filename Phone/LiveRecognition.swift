@@ -57,9 +57,7 @@ final class LiveRecognition {
     init(language: String, streaming: Bool,
          send: @escaping @MainActor (LivePacket.Event, String, RecognitionCandidate?) -> Void) throws {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized,
-              let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
-              recognizer.locale.language.languageCode == Locale(identifier: language).language.languageCode,
-              recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+              let recognizer = OnDevice.recognizer(for: language) else {
             throw RelayFailure("Erlaube die lokale Spracherkennung für \(language) auf deinem iPhone.")
         }
         self.recognizer = recognizer

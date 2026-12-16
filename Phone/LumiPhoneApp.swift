@@ -27,7 +27,15 @@ struct LumiPhoneApp: App {
     var body: some Scene {
         WindowGroup {
             NavigationStack {
+                #if DEBUG && targetEnvironment(simulator)
+                if let animal = GalleryCheck.animal {
+                    ActScene(animal: animal, performance: .activity(.idle))
+                } else {
+                    PhoneHome(device: device, relay: relay)
+                }
+                #else
                 PhoneHome(device: device, relay: relay)
+                #endif
             }
             .tint(Color.lumiTint)
         }
@@ -68,6 +76,8 @@ private struct PhoneHome: View {
                         .badge(relay.live.route == nil ? "" : "Aktiv")
                 }
                 .accessibilityIdentifier("live-setup")
+                VoiceSetupLink(relay: relay)
+                InterpreterLink(device: device, relay: relay)
                 if relay.enabled { PhoneModelSetup(relay: relay) }
                 NavigationLink {
                     DraftForWatch(relay: relay)
@@ -227,11 +237,15 @@ private struct LiveSetup: View {
             } footer: {
                 Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
             }
+            Section {
+                VoiceSetupLink(relay: relay)
+                InterpreterLink(device: device, relay: relay)
+            }
             SpeechSettings(device: device)
             Section("Auf der Uhr übersetzen") {
-                Text("Öffne „Übersetzen“ auf der Watch. Wähle Deutsch ↔ Englisch oder Deutsch ↔ Spanisch, schalte den Ton ein und tippe auf „Lokal starten“.")
+                Text("Öffne „Übersetzen“ auf der Watch. Wähle Deutsch ↔ Englisch oder Deutsch ↔ Spanisch, schalte den Ton ein und tippe auf „Übersetzen starten“.")
                 Text("Sprich in einer der beiden Sprachen und mach kurz Pause. Lumi übersetzt jeden Satz in die andere Sprache. Dieselbe Person kann direkt weitersprechen.")
-                Text("Beide Sprachen müssen bei der Spracherkennung bereit sein. Lade für freie Sätze das Sprachpaar auf der Startseite. In „Ein Satz & Text“ kannst du auch schreiben.")
+                Text("Mit einer erkannten Sprache startet eine Richtung. Unter „Übersetzen einrichten“ kannst du die zweite Sprache und für freie Sätze das Sprachpaar laden. In „Ein Satz & Text“ kannst du auch schreiben.")
             }
             Section("Länger aktiv") {
                 Text("Schalte vor dem lokalen Start auf der Watch „Länger aktiv“ ein. Das Mikrofon bleibt bei gesenktem Arm an, bis du auflegst, Lumi verlässt, zwei Minuten pausierst oder eine Stunde erreicht ist.")
@@ -253,6 +267,54 @@ private struct LiveSetup: View {
             }
         }
         .navigationTitle("Lumi Live")
+    }
+}
+
+struct InterpreterLink: View {
+    let device: OnDevice
+    @Bindable var relay: PhoneRelay
+
+    var body: some View {
+        NavigationLink {
+            List {
+                Section {
+                    Toggle("Watch-Verbindung", isOn: $relay.enabled)
+                } footer: {
+                    Text("Wähle auf der Watch einmal DE ↔ EN oder DE ↔ ES. Lumi erkennt die Richtung für jeden Satz.")
+                }
+                SpeechSettings(device: device)
+                if device.permission == .authorized {
+                    Section {
+                        ForEach(PhoneLanguage.allCases) { language in
+                            if device.speechLanguages.contains(language) {
+                                Label(language.name, systemImage: "checkmark.circle.fill")
+                                    .foregroundStyle(Color.lumiTint)
+                            } else if device.installingSpeech == language {
+                                ProgressView(language.name)
+                            } else {
+                                Button("\(language.name) laden", systemImage: "arrow.down.circle") {
+                                    Task { await device.installDictation(language) }
+                                }
+                                .disabled(device.installingSpeech != nil)
+                            }
+                        }
+                        if let message = device.installationMessage { Text(message).font(.footnote) }
+                    } header: {
+                        Text("Sprechen")
+                    } footer: {
+                        Text("Für beide Richtungen brauchst du Deutsch und die zweite Sprache. Mit einer Sprache kannst du schon in eine Richtung sprechen. Downloads von Apple brauchen Internet.")
+                    }
+                }
+                LanguagePacks()
+            }
+            .navigationTitle("Übersetzen einrichten")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { device.refresh() }
+            .onChange(of: device.speechLanguages) { relay.publishAvailability() }
+        } label: {
+            Label("Übersetzen einrichten", systemImage: "translate")
+        }
+        .accessibilityIdentifier("setupInterpreter")
     }
 }
 
@@ -477,19 +539,9 @@ private struct LocalConversation: View {
     var body: some View {
         Form {
             Section {
-                Group {
-                    if let performance {
-                        PerformanceView(animal: animal, performance: performance,
-                                        start: performanceStart, variant: variant)
-                            .overlay(alignment: .topLeading) {
-                                Text(performance.title).font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Color.lagoon).padding()
-                            }
-                    } else {
-                        PhoneStage(animal: animal, busy: job != nil,
-                                   activity: translating ? .read : Act.working(on: input))
-                    }
-                }
+                PhoneStage(animal: animal, busy: job != nil,
+                           activity: translating ? .read : Act.working(on: input),
+                           performance: performance, performanceStart: performanceStart, variant: variant)
                 .frame(height: 152)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.black)
@@ -687,23 +739,19 @@ private struct PhoneStage: View {
     let animal: Companion
     let busy: Bool
     var activity: Act = .think
+    var performance: Performance?
+    var performanceStart: Date?
+    var variant: Int = 0
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var appearance = Date.now
     @State private var mood: Feeling?
-    @State private var previous: Expression?
     @State private var take = 0
     @State private var visible = true
 
     private func react(_ feeling: Feeling) {
-        guard !busy else { return }
-        let now = Date.now
-        let elapsed = now.timeIntervalSince(appearance)
-        previous = mood.map {
-            Expression(feeling: $0, animal: animal, seconds: elapsed, variant: take, reduced: reduced)
-                .entering(from: previous, seconds: elapsed)
-        }
-        appearance = now
+        guard !busy, performance == nil else { return }
+        appearance = .now
         take = (take + 1) % 3
         mood = feeling
     }
@@ -718,12 +766,14 @@ private struct PhoneStage: View {
                 TimelineView(.animation(paused: reduced || phase != .active || !visible)) { tick in
                     let t = max(0, tick.date.timeIntervalSince(appearance))
                     let loop = t.truncatingRemainder(dividingBy: 4.7)
-                    let reaction = mood.map { StageReaction(feeling: $0, seconds: t, variant: take, previous: previous) }
+                    let act = performance ?? (busy ? nil : mood.map { Performance.mood($0) })
+                    let sceneTime = performance == nil ? t : max(0, tick.date.timeIntervalSince(performanceStart ?? appearance))
                     AnimalFrame(animal: animal, pose: busy && loop < activity.duration ? activity.pose : .idle,
-                                duration: activity.duration, time: loop, clock: CompanionTiming.clock(tick.date),
-                                amplitude: 0, still: reduced, reaction: busy ? nil : reaction)
+                                duration: activity.duration, time: act == nil ? loop : sceneTime,
+                                clock: CompanionTiming.clock(tick.date), amplitude: 0, still: reduced,
+                                performance: act, variant: performance == nil ? take : variant)
                 }
-                Text(busy ? activity.name : mood?.title ?? "Lumi")
+                Text(performance?.title ?? (busy ? activity.name : mood?.title ?? "Lumi"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.lagoon).padding(16)
             }
@@ -736,8 +786,9 @@ private struct PhoneStage: View {
         .accessibilityLabel("\(animal.name) · \(busy ? activity.name : mood?.title ?? "Gefühl zeigen")")
         .accessibilityIdentifier("phoneCompanion")
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        .onChange(of: animal) { mood = nil; previous = nil; appearance = .now }
-        .onChange(of: busy) { mood = nil; previous = nil; appearance = .now }
+        .onChange(of: animal) { mood = nil; appearance = .now }
+        .onChange(of: busy) { mood = nil; appearance = .now }
+        .onChange(of: performance) { mood = nil; appearance = .now }
         #if DEBUG && targetEnvironment(simulator)
         .task(id: phase == .active && visible ? animal : nil) {
             // Repeatable visual-only timings without a UI inspector or

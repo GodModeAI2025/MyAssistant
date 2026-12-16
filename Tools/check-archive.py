@@ -46,6 +46,10 @@ require(version == watch_version == widget_version, 'mismatched versions')
 require(watch_id.startswith(phone_id + '.') and widget_id.startswith(watch_id + '.'), 'bundle identifiers')
 require(plistlib.loads((watch / 'Info.plist').read_bytes())['WKCompanionAppBundleIdentifier'] == phone_id,
         'mismatched companion')
+if int(version[1]) >= 14:
+    require(not list(watch.rglob('*.mlmodelc')) and not list(watch.rglob('LumiVoice')), 'voice leaked into watch')
+    subprocess.run([sys.executable, str(Path(__file__).with_name('prepare-voice.py')),
+                    '--bundle', str(phone / 'LumiVoice')], check=True)
 files = [file for file in watch.rglob('*') if file.is_file()]
 total = sum(file.stat().st_size for file in files)
 print(f'Watch before thinning: {total:,} bytes')
@@ -91,6 +95,8 @@ if version[0] == '0.3.0' and int(version[1]) <= 10:
         print(f'{folder}: {count} original frames')
 else:
     counts = dict(build=93, read=81, write=84, think=74, joy=74, count=74, shake=576)
+    if int(version[1]) >= 14:
+        counts = {name: n + (0 if name == 'shake' else 16) for name, n in counts.items()}
     require(not (watch / 'MotionExtra').exists(), 'iPhone drawings included on Watch')
     for bundle in (watch, phone):
         for folder, extension, count in [('Characters', 'png', 29), ('Shake', 'mp3', 2)]:
@@ -127,7 +133,8 @@ else:
                     require(len(frames) == count, 'repeated drawing in ' + str(path))
             print(f'{bundle.name} {folder}: {2 * sum(counts.values())} verified frames')
         binary = (bundle / bundle.stem).read_bytes()
-        require(b'LUMI_MOTION_TRACE' not in binary and b'LUMI_MOTION_BENCH' not in binary,
+        require(b'LUMI_MOTION_TRACE' not in binary and b'LUMI_MOTION_BENCH' not in binary
+                and b'LUMI_MOTION_CHAIN' not in binary,
                 'debug trace in production')
 for name in ['NOTICE.txt', 'LFM-1.0.txt', 'NobodyWho-EUPL-1.2.txt']:
     require((watch / name).is_file() and (phone / 'WatchModel' / name).is_file(), 'missing ' + name)
@@ -148,6 +155,7 @@ for bundle, source in [(phone, 'Phone'), (watch, 'Watch')]:
                 'unexpected tracking use')
 require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary
         and b'failureLayout' not in watch_binary and b'startingLayout' not in watch_binary
-        and b'sentenceLayout' not in watch_binary,
+        and b'sentenceLayout' not in watch_binary and b'oneWayLayout' not in watch_binary
+        and b'pairLayout' not in watch_binary and b'pairBlockedLayout' not in watch_binary,
         'debug controls in production')
 print('Archive check passed')

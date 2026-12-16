@@ -61,7 +61,8 @@ final class Studio {
     var isChoice: Bool { session.example == .talk && cue?.sound == "prompt" && session.status != .failed }
     var isShaking: Bool { cue?.pose == .shake && session.status != .failed }
     var clockOffset: Double { oneShot ? Self.bounds[reaction] : 0 }
-    static let bounds = ShakeMoment.bounds
+    var shakeEnd: Double { oneShot ? Self.bounds[reaction + 1] : Self.bounds.last ?? 19.2 }
+    static let bounds = ShakeSegment.bounds
 
     init(source: any DialogueSource = LocalDialogue()) {
         self.source = source

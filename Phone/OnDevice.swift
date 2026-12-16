@@ -190,11 +190,33 @@ final class OnDevice {
         return trimmed
     }
 
-    private static func recognizer(for locale: String) -> SFSpeechRecognizer? {
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)),
-              recognizer.locale.language.languageCode == Locale(identifier: locale).language.languageCode,
-              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return nil }
-        return recognizer
+    static func recognizer(for locale: String) -> SFSpeechRecognizer? {
+        guard PhoneLanguage(rawValue: locale) != nil else { return nil }
+        let target = Locale(identifier: locale).language.languageCode
+        func offline(_ id: String) -> SFSpeechRecognizer? {
+            guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: id)),
+                  recognizer.locale.language.languageCode == target,
+                  recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return nil }
+            return recognizer
+        }
+        // Keep the fast path for an already working language.
+        if let exact = offline(locale) { return exact }
+        let alternatives = OfflineLocale.candidates(for: locale, installed: SFSpeechRecognizer.supportedLocales().map(\.identifier))
+        for candidate in alternatives where candidate.replacingOccurrences(of: "_", with: "-") != locale {
+            if let recognizer = offline(candidate) { return recognizer }
+        }
+        return nil
+    }
+
+    /// The setup probe never asks for permission. Wait briefly for installed
+    /// dictation assets before sending the authoritative list to the watch.
+    func refreshForProbe() async {
+        refresh()
+        guard permission == .authorized else { return }
+        for _ in 0..<20 {
+            guard inventory != nil, speechLanguages.count < PhoneLanguage.allCases.count else { break }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { break }
+        }
     }
 
     func interpret(_ request: RelayRequest) async throws -> BilingualTranscript {
@@ -244,7 +266,7 @@ final class OnDevice {
         switch await LanguageAvailability().status(from: from, to: to) {
         case .installed: break
         case .supported:
-            throw RelayFailure("Lade zuerst das passende Sprachpaket in Lumi auf dem iPhone.")
+            throw RelayFailure("iPhone → Lumi → Übersetzen einrichten. Lade dort das passende Sprachpaar.")
         default:
             throw RelayFailure("Dieses Sprachpaar wird auf dem iPhone nicht unterstützt.")
         }

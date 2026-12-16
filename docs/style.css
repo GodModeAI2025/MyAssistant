@@ -55,7 +55,7 @@ h1 em{color:var(--forest);font-family:Georgia,"Times New Roman",serif;font-weigh
 #greet{position:absolute;inset:13% 5% 23%;border-radius:20%}
 .status b::after{content:"";display:inline-block;width:.37em;height:.37em;border:solid currentColor;border-width:0 .12em .12em 0;transform:translate(.47em,-.24em) rotate(45deg)}
 .pet{position:absolute;width:80%;aspect-ratio:1;bottom:1.55%;left:10%;pointer-events:none}
-.pet img{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+.pet img,.pet canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
 #face{transform-origin:50% 44%;animation:curious 7.7s ease-in-out infinite}
 #body{transform-origin:50% 93%;animation:breathe 3s ease-in-out infinite}
 #tail{transform-origin:61% 79%;animation:flick 3.2s ease-in-out infinite}
@@ -84,7 +84,7 @@ h2{font-size:clamp(2.7rem,5vw,4.2rem);line-height:1.03;margin:22px 0}
 .demo{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:21px;max-width:510px;width:94%;justify-self:end}
 .illustration{text-align:center;position:relative;width:100%}
 .illustration::before{content:"";height:36%;width:93%;border-bottom:2px solid #acc2bc91;position:absolute;border-radius:50%;left:3.5%;bottom:3%}
-.illustration img{position:relative;display:block;width:clamp(160px,15vw,215px);height:auto;margin:auto}
+.illustration img,.illustration canvas{position:relative;display:block;width:clamp(160px,15vw,215px);height:auto;margin:auto}
 .lines{display:flex;flex-direction:column;width:100%;gap:13px;font-weight:600;line-height:1.4;min-height:126px}
 .lines p{padding:15px 20px;max-width:92%;border-radius:22px}
 .request{align-self:flex-end;background:#29505a;border-bottom-right-radius:4px!important}
@@ -122,9 +122,11 @@ footer .logo{font-size:26px}
   .play-copy,.faq>div:first-child{text-align:center}.play-copy>p:not(.eyebrow){margin:auto;max-width:26em;font-size:17px}
   .choices{justify-content:center;gap:7px;margin-top:21px}.choices button{font-size:14px}
   .demo{justify-self:center;gap:12px;width:100%}.lines{font-size:16px;min-height:auto}
-  .illustration img{width:160px}.reader{display:none}.faq h2{margin-bottom:0}
+  .illustration img,.illustration canvas{width:160px}.reader{display:none}.faq h2{margin-bottom:0}
   footer .wrap{flex-direction:column;justify-content:center;padding:24px 0;gap:14px}
 }
 @media(max-width:399px){.wrap{width:91%}.hero{padding-top:27px}.ctas{gap:13px}.primary{padding:14px 16px}.choices button{padding:12px}.github{padding:8px 10px}.secondary{font-size:13px}}
 @media(max-width:360px){nav>a:first-child{display:none}.choices button{padding:12px 10px}.stage{aspect-ratio:.76}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::after,*::before{animation:none!important;transition:none!important}}
+
+.pet [hidden],.illustration [hidden]{display:none}

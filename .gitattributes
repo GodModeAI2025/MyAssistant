@@ -1,4 +1,6 @@
 # Preserve upstream notices and the signed-off checksums of the generated FFI.
+Resources/LumiVoice/LICENSE.txt -text -whitespace
+Resources/LumiVoice/manifest.json -text
 Resources/WatchModel/LFM-1.0.txt -text -whitespace
 Resources/WatchModel/NobodyWho-EUPL-1.2.txt -text
 Vendor/NobodyWho/LICENSE -text
@@ -8,3 +10,4 @@ Vendor/NobodyWho/generated/nobodywho.swift text eol=lf linguist-generated=true
 *.webp binary
 *.jpg binary
 *.mp3 binary
+*.lumi binary

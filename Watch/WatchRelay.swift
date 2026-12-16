@@ -17,6 +17,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     private(set) var phoneModelReady: Bool?
     private(set) var supportsLive = false
     private(set) var openAIEnabled = false
+    private(set) var voiceStyle: String?
     private(set) var probeMessage: String?
     private(set) var probeConfirmed = false
     private(set) var probing = false
@@ -59,11 +60,16 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         phoneModelReady = directStatus?.model ?? (status["localChat"] as? Bool)
         supportsLive = (directStatus?.protocolVersion ?? (status["liveVersion"] as? Int)) == LiveProbe.version
         openAIEnabled = directStatus?.openAI ?? (status["liveOpenAI"] as? Bool == true)
-        speechLocales = directStatus?.locales ?? (status["speech"] as? [String])
+        let reported = directStatus == nil ? status["neuralVoice"] as? String : directStatus?.neuralVoice
+        voiceStyle = fresh == true && supportsLive ? reported.flatMap { VoiceProfile.styles.contains($0) ? $0 : nil } : nil
+        let languages = directStatus?.locales ?? (status["speech"] as? [String])
+        speechLocales = languages.map { locales in
+            LivePacket.languages.filter { OfflineLocale.best(for: $0, installed: locales) != nil }
+        }
         if syncInstaller { installer.sync() }
     }
 
-    func checkConnection() {
+    func checkConnection(statusOnly: Bool = false) {
         guard !probing else { return }
         probeConfirmed = false
         update()
@@ -96,6 +102,12 @@ final class WatchRelay: NSObject, WCSessionDelegate {
                     self.finishProbe(probe, message: "iPhone nicht mehr erreichbar.")
                     return
                 }
+                // Opening the translator needs only the current inventory.
+                // Keep the full round-trip test under "Verbindung prüfen".
+                if statusOnly {
+                    self.finishProbe(probe, message: nil)
+                    return
+                }
                 let pipe = LiveChannel(id: probe.checkID, route: .local, localReply: { [weak self] response in
                     guard let self, self.probeID == probe.checkID else { return }
                     self.probeConfirmed = response.event == .ready
@@ -116,7 +128,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         }
     }
 
-    private func finishProbe(_ probe: LiveProbe, message: String) {
+    private func finishProbe(_ probe: LiveProbe, message: String?) {
         guard probeID == probe.checkID else { return }
         probeTimeout?.cancel()
         probeTimeout = nil

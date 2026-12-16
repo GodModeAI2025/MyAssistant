@@ -4,7 +4,7 @@ import WatchConnectivity
 
 // WCSession supplies a one-use Objective-C callback with no actor annotation.
 // Ownership is handed to the main actor once, never invoked on the delegate queue.
-private struct ResponseChannel: @unchecked Sendable {
+struct ResponseChannel: @unchecked Sendable {
     let send: (Data) -> Void
 }
 
@@ -12,6 +12,20 @@ private struct ResponseChannel: @unchecked Sendable {
 final class PhoneRelay: NSObject, WCSessionDelegate {
     private let device: OnDevice
     let live = PhoneLive()
+    @ObservationIgnored private let voice = VoiceResponder()
+    private(set) var voiceStyle: String?
+
+    func setVoice(_ choice: String?) {
+        guard live.route == nil, phoneSession == nil,
+              choice.map({ VoiceProfile.styles.contains($0) }) ?? true else { return }
+        let preferences = UserDefaults.standard
+        preferences.set(choice, forKey: "speech.neural.style")
+        preferences.set(choice == nil ? nil : VoiceProfile.revision, forKey: "speech.neural.terms")
+        voiceStyle = choice
+        voice.stop()
+        if choice == nil { Task { await NeuralVoice.shared.purge() } }
+        publishAvailability()
+    }
     private(set) var liveAccess = false
     @ObservationIgnored private var accessRevision = 0
     private(set) var connected = false
@@ -57,7 +71,14 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
     init(device: OnDevice) {
         self.device = device
         enabled = UserDefaults.standard.bool(forKey: "relay.enabled")
+        voiceStyle = VoiceProfile.selected(style: UserDefaults.standard.string(forKey: "speech.neural.style"),
+                                          accepted: UserDefaults.standard.string(forKey: "speech.neural.terms"))
         super.init()
+        live.localSessionChanged = { [weak self] id in
+            guard let self else { return }
+            self.voice.stop()
+            if id != nil, self.enabled, self.voiceStyle != nil { self.voice.prepare() }
+        }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -119,7 +140,8 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         let locales = enabled ? device.speechLanguages.map(\.rawValue) : []
         var state: [String: Any] = [
             "enabled": enabled, "speech": locales, "localChat": enabled && device.chatProblem == nil,
-            "liveVersion": LiveProbe.version, "liveOpenAI": enabled && liveAccess
+            "liveVersion": LiveProbe.version, "liveOpenAI": enabled && liveAccess,
+            "neuralVoice": enabled ? voiceStyle ?? "" : ""
         ]
         if sendingModel != nil { state["installing"] = ModelPackage.current.digest }
         if let transferIssue { state["transferIssue"] = transferIssue }
@@ -242,14 +264,27 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
     }
 
     private func process(_ data: Data, reply: ResponseChannel) {
+        if let request = try? Wire.unpack(VoiceRequest.self, data) {
+            guard enabled, phoneSession == nil, request.allowed(session: live.localID, style: voiceStyle) else {
+                reply.send(Data())
+                return
+            }
+            voice.handle(request, reply: reply) { [weak self] in
+                guard let self, self.enabled, self.phoneSession == nil else { return false }
+                return request.allowed(session: self.live.localID, style: self.voiceStyle)
+            }
+            return
+        }
         if let probe = try? Wire.unpack(LiveProbe.self, data) {
             guard probe.protocolVersion == LiveProbe.version else { reply.send(Data()); return }
-            if enabled { device.refresh() }
-            let snapshot = LiveReadiness(for: probe, enabled: enabled,
-                                         locales: device.speechLanguages.map(\.rawValue),
-                                         model: device.chatProblem == nil, openAI: liveAccess)
-            reply.send((try? Wire.pack(snapshot)) ?? Data())
-            publishAvailability()
+            Task { @MainActor in
+                if enabled { await device.refreshForProbe() }
+                let snapshot = LiveReadiness(for: probe, enabled: enabled,
+                                             locales: device.speechLanguages.map(\.rawValue),
+                                             model: device.chatProblem == nil, openAI: liveAccess, neuralVoice: voiceStyle)
+                reply.send((try? Wire.pack(snapshot)) ?? Data())
+                publishAvailability()
+            }
             return
         }
         if let setup = try? Wire.unpack(ModelInstallRequest.self, data) {

@@ -22,3 +22,5 @@ node_modules/
 **/libnobodywho_mapped.a
 **/libnobodywho_text.a
 Resources/WatchModel/*.gguf
+
+Resources/LumiVoice/Data/

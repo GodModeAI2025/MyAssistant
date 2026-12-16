@@ -21,6 +21,9 @@ final class PhoneVoice {
     private(set) var variant = 0
     private(set) var outputLanguage = "de-DE"
     private(set) var lastStep: String?
+    private(set) var activeVoice: String?
+    private(set) var interpreter = InterpreterInput.automatic
+    @ObservationIgnored private var pendingPose: Task<Void, Never>?
     @ObservationIgnored private weak var device: OnDevice?
     @ObservationIgnored private weak var relay: PhoneRelay?
     @ObservationIgnored private let sound = LiveSound()
@@ -65,6 +68,20 @@ final class PhoneVoice {
     }
 
     private func animate(_ value: Pose) {
+        pendingPose?.cancel()
+        pendingPose = nil
+        if value.hasFrames, let id = dialog.turn {
+            pendingPose = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(320)) } catch { return }
+                guard let self, self.dialog.turn == id, self.phase == .thinking, self.scene == nil else { return }
+                self.show(value)
+            }
+        } else if pose != value || scene != nil {
+            show(value)
+        }
+    }
+
+    private func show(_ value: Pose) {
         if value.hasFrames { variant = (variant + Int.random(in: 1...2)) % 3 }
         motionStart = .now
         pose = value
@@ -109,9 +126,15 @@ final class PhoneVoice {
                 return
             }
             guard await self.waitForForeground(id) else { return }
-            if let missing = needed.first(where: { !device.speechLanguages.map(\.rawValue).contains($0) }) {
-                let name = PhoneLanguage(rawValue: missing)?.name ?? missing
-                self.stop("Die lokale Spracherkennung für \(name) ist noch nicht bereit. Prüfe die Sprache in Lumi Live.")
+            if let language {
+                self.interpreter = InterpreterInput(other: language.localeID,
+                                                    installed: device.speechLanguages.map(\.rawValue))
+                if self.interpreter == .missing {
+                    self.stop("Öffne „Übersetzen einrichten“ und lade die Sprachen für das Gespräch.")
+                    return
+                }
+            } else if !device.speechLanguages.contains(.german) {
+                self.stop("Prüfe in Lumi Live die lokale Spracherkennung für Deutsch.")
                 return
             }
             self.lastStep = "Mikrofonfreigabe"
@@ -165,6 +188,7 @@ final class PhoneVoice {
                 if self?.dialog.session == id { self?.stop(issue) }
             }
             guard dialog.session == id, !Task.isCancelled else { return }
+            if relay?.voiceStyle != nil { Task { await NeuralVoice.shared.prepare() } }
             echoControl = sound.hasEchoControl
             startTask = nil
         } catch {
@@ -241,7 +265,6 @@ final class PhoneVoice {
             if event.ends, dialog.commit(id) {
                 changed = .now
                 lastStep = "Sprache erkennen"
-                animate(.read)
                 level = 0
                 recognition?.commit()
             }
@@ -264,8 +287,10 @@ final class PhoneVoice {
             warmup = Task { await device.prepareForSpeech() }
         }
         do {
-            recognition = try LiveUtterance(turn: id, language: language?.localeID ?? "de-DE",
-                                            interpreting: language != nil, dictation: device?.dictationLocales ?? [:]) { [weak self] event, text, pair in
+            let locale = language.map { interpreter.oneWayLocale(other: $0.localeID) ?? $0.localeID } ?? "de-DE"
+            recognition = try LiveUtterance(turn: id, language: locale,
+                                            interpreting: language != nil && interpreter == .automatic,
+                                            dictation: device?.dictationLocales ?? [:]) { [weak self] event, text, pair in
                 guard let self, self.dialog.turn == id else { return }
                 self.receive(id, event, text, pair)
             }
@@ -274,8 +299,7 @@ final class PhoneVoice {
 
     private func receive(_ id: UUID, _ event: LivePacket.Event, _ text: String, _ pair: BilingualTranscript?) {
         if event == .partial, phase == .hearing {
-            inputText = text
-            pause = LivePhrasing.pauseMilliseconds(text, preference: preference)
+            if language == nil { pause = LivePhrasing.pauseMilliseconds(text, preference: preference) }
             return
         }
         guard phase == .recognizing else { return }
@@ -284,7 +308,10 @@ final class PhoneVoice {
         case .recognized where language == nil:
             if LivePhrasing.endsSession(text) { stop(); return }
             answer(text, id: id, fromGerman: true)
-        case .interpreted:
+        case .recognized where language != nil && (interpreter == .german || interpreter == .other):
+            if LivePhrasing.endsInterpretation(text) { stop(); return }
+            answer(text, id: id, fromGerman: interpreter == .german)
+        case .interpreted where interpreter == .automatic:
             guard let language, let pair, pair.valid, pair.otherLocale == language.localeID else {
                 stop("Das Sprachpaar stimmt nicht überein. Starte die Übersetzung erneut.")
                 return
@@ -386,11 +413,12 @@ final class PhoneVoice {
     }
 
     private func speakNext(_ id: UUID) {
-        guard dialog.turn == id else { return }
+        guard dialog.turn == id, let session = dialog.session else { return }
         if let text = response.next() {
             lastStep = "Stimme vorbereiten"
-            sound.synthesize(text, language: outputLanguage) { [weak self] in
+            sound.speak(text, language: outputLanguage, session: session, style: relay?.voiceStyle) { [weak self] voice in
                 guard let self, self.dialog.turn == id else { return }
+                self.activeVoice = voice
                 self.dialog.speaking(id)
                 self.level = 0
                 self.lastStep = "Antwort"
@@ -407,6 +435,8 @@ final class PhoneVoice {
     }
 
     private func discardWork() {
+        pendingPose?.cancel()
+        pendingPose = nil
         recognition?.cancel()
         recognition = nil
         work?.cancel()
@@ -456,6 +486,7 @@ final class PhoneVoice {
     func stop(_ message: String, problem: Bool = true) {
         guard let id = dialog.session else { return }
         dialog.end()
+        activeVoice = nil
         timer?.cancel()
         timer = nil
         startTask?.cancel()

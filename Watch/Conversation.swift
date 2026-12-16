@@ -444,13 +444,8 @@ final class Conversation {
                     switch event {
                     case .loading: self.loadingModel = true
                     case .generating: self.loadingModel = false
-                    case .partial(let fragment):
-                        if self.answer.isEmpty {
-                            self.timing?.markText()
-                            self.origin = WatchWeights.route
-                            self.animate(.write)
-                        }
-                        self.answer = fragment
+                    case .partial:
+                        self.timing?.markText()
                     }
                 }
                 guard let self, self.turn == id, !Task.isCancelled else { return }
