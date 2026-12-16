@@ -16,9 +16,14 @@ final class VoiceResponder {
         warming = Task { await NeuralVoice.shared.prepare() }
     }
 
-    func handle(_ request: VoiceRequest, reply: ResponseChannel, stillAllowed: @escaping @MainActor () -> Bool) {
+    func handle(_ request: VoiceRequest, reply: ResponseChannel,
+                diagnose: @escaping @MainActor (VoiceStep) -> Void,
+                stillAllowed: @escaping @MainActor () -> Bool) {
         if request.page == -1 {
-            if activeID == request.voiceID { clear() }
+            if activeID == request.voiceID {
+                diagnose(.voiceCancelled)
+                clear()
+            }
             reply.send(Data())
             return
         }
@@ -32,6 +37,7 @@ final class VoiceResponder {
         }
         clear()
         activeID = request.voiceID
+        diagnose(.voiceRequest)
         waiting = reply
         job = Task { [weak self] in
             let data = try? await NeuralVoice.shared.render(request, forWatch: true)
@@ -40,10 +46,12 @@ final class VoiceResponder {
             self.waiting = nil
             self.job = nil
             guard let data, !data.isEmpty, stillAllowed() else {
+                diagnose(.voiceFailed)
                 self.clear()
                 response.send(Data())
                 return
             }
+            diagnose(.voiceReady)
             self.buffer = data
             self.send(request, response)
         }

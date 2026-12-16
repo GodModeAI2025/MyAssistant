@@ -51,6 +51,18 @@ struct LiveInputMode {
     }
 }
 
+/// During recognition the current turn owns the result. Protect the time
+/// before the first output just like playback. Tapping remains independent.
+enum LocalVoiceInput {
+    case listen, pause, interrupt
+
+    init(recognizing: Bool, answering: Bool, echo: Bool) {
+        if recognizing { self = .pause }
+        else if answering { self = echo ? .interrupt : .pause }
+        else { self = .listen }
+    }
+}
+
 /// A manual turn bypasses only onset and pause detection. The duration limit,
 /// mute, cancellation and connection checks still apply.
 enum LiveTrigger {

@@ -1,6 +1,6 @@
 # Mit Lumi auf dem iPhone und der Apple Watch sprechen
 
-**Lumi 0.3.0 (15)**
+**Lumi 0.3.0 (16)**
 
 Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl auf der Watch legt fest, wo eine freie Frage beantwortet wird. Sie schaltet das Mikrofon des iPhones nicht ein.
 
@@ -38,7 +38,7 @@ Für **Deutsch ↔ Englisch** oder **Deutsch ↔ Spanisch** wähle das Paar vor 
 
 <img src="Simulator/iphone-live-13.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-13.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
 
-Für die aktuelle Beta auf beiden Geräten **Build 15** installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
+Für die aktuelle Beta auf beiden Geräten **Build 16** installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
 
 1. **Auf dem iPhone** unter **Lumi → Lumi Live** die **Watch-Verbindung** einschalten. Einmal **Spracherkennung erlauben** antippen und die Freigabe bestätigen. Warte auf „Deutsch ist bereit“. Fehlt Deutsch, tippe auf **Verfügbarkeit neu prüfen** oder lade unter **Diktatsprachen** die deutsche Erkennung. Falls du die Freigabe früher abgelehnt hast, führt der Link in die Einstellungen.
 2. **Auf der Watch** oben links **Lumi → Lumi Live → Verbindung prüfen** öffnen. Zuerst fragt die Uhr die Bereitschaft des iPhones ab. Die Millisekunden gelten für diese Nachricht. Danach prüft die Uhr den Rückweg einer inhaltslosen Live-Nachricht. Warte auf **Live-Rückweg bestätigt**. Diese Prüfung öffnet weder das Mikrofon noch eine Erkennungssitzung und fragt keinen KI-Dienst an.
@@ -73,7 +73,7 @@ Schalte auf der Watch in **Lumi Live** den **Ton** ein, wähle **Lokal starten**
 
 Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus deiner Stimme macht, ist noch offen.
 
-- **Unterbrechen** geht über einen Tipp auf die Figur, auch während Lumi überlegt. Bei aktivem Echofilter kannst du dazwischenreden. Ist kein Echofilter verfügbar, pausiert die Eingabe beim Abspielen.
+- **Unterbrechen** geht über einen Tipp auf die Figur, auch während Lumi überlegt. Bei aktivem Echofilter kannst du während der Antwort dazwischenreden. Ohne Echofilter wartet Lumi ab dem Satzende bis zum Ende der Antwort mit dem nächsten automatischen Satzbeginn. Du kannst jederzeit auf die Figur tippen, um die Antwort zu unterbrechen.
 - **Stummschalten** mit der Mikrofontaste links. Eine angefangene Eingabe wird verworfen. Die Sitzung bleibt offen. Tippe erneut, um weiterzusprechen.
 - **Beenden** mit der roten Taste rechts. Auf dem iPhone geht das auch in **Lumi Live → Live auf der Uhr beenden**. Wenn du Lumi verlässt oder die Verbindung abreißt, endet das Gespräch. Es gibt keinen automatischen Neustart.
 - **Stimme und Tempo** änderst du unter **Stimmen**. Bei der automatischen Apple-Stimme zählt zuerst die höchste installierte Qualität in dieser Sprache und dann die gewünschte Region. Deine eigene Auswahl hat Vorrang. Wenn Lumi zu früh antwortet, wähle eine längere Sprechpause. Für die Erkennung eines einzelnen Beitrags in Live sind bis zu 24 Sekunden vorgesehen.
@@ -99,6 +99,14 @@ Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus dein
 | Unter der Startschwelle | Daten kommen an. Die Lautstärke hat die Schwelle für den automatischen Beginn nicht erreicht. Probiere einen manuellen Satz. |
 | Empfang unbestätigt | Die Watch meldet einen Sendeversuch. Vom iPhone fehlt noch die passende Eingangsbestätigung. |
 | Kein Text erkannt | Die Erkennung hat keinen verwendbaren Satz geliefert. Prüfe in **Lumi Live** auf dem iPhone, ob die Sprache bereit ist. |
+| Satz erkannt · Antwort vorbereiten | Die Watch hat das Ergebnis der Erkennung. Die Antwort kann noch in Arbeit sein. |
+| KI-Stimme angefordert / erzeugt | Das iPhone hat die Anfrage erhalten bzw. die Sprachdaten erzeugt. Die Wiedergabe auf der Watch ist damit noch offen. |
+| KI-Stimme abgebrochen / Wechsel zur Apple-Stimme | Eine laufende Anfrage wurde abgebrochen oder die App versucht die nächste Ausgabe mit der Apple-Stimme. |
+| Wiedergabe / Wiedergabe beendet | Lumi hat die Wiedergabe gestartet bzw. die Rückmeldung über das Ende erhalten. Daraus lässt sich keine Lautstärke ableiten. |
+| Arm gesenkt / App im Hintergrund | Lumi hat den Wechsel bemerkt und das Gespräch beendet. |
+| Verbindung unterbrochen | Die Verbindung fiel aus. Ein Abbruch der App ist eine mögliche Ursache. Für die Bestätigung braucht es den Systembericht. |
+
+Bei einer ausgebliebenen Antwort prüfe unter **Technische Details** die letzten Einträge von **Watch** und **iPhone · Empfang**. Die Watch übermittelt während des Gesprächs Zwischenstände und beim regulären Beenden den Abschluss. Fehlt der Abschluss, kann der Stand auf der Watch älter sein als der iPhone-Zähler. Die Zeiten hinter dem Pluszeichen beginnen auf jedem Gerät mit dessen eigenem Start.
 
 **Was im Bericht steht.** Die Geräteteile zeigen Build, Systemversion, Zeiten und bis zu 32 Schritte je Gerät. Dazu kommen die Art des Mikrofoneingangs, Abtastrate, Echofilter, Pegelstatistik, Paketzähler und gegebenenfalls Fehlercodes. Es gibt keine Aufnahmen, Satztexte, Antworten oder Gerätenamen im Bericht. Die vier letzten Live-Versuche lassen sich über **Alle Berichte löschen** entfernen. Die separate Funktion **Ein Satz & Text** gehört nicht zu diesem Verlauf.
 
@@ -106,7 +114,7 @@ Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus dein
 
 <img src="Simulator/live-start-40-13.png" width="162" alt="Die kleine Watch meldet Echofilter starten und zeigt die rote Taste"> <img src="Simulator/live-ende-40-13.png" width="162" alt="Nach dem Auflegen ist das Gespräch beendet"> <img src="Simulator/live-echo-46-13.png" width="185" alt="Ausgeschalteter Echofilter mit Hinweis zum Unterbrechen">
 
-**Lumi Live.** Die Anzeige unter der Figur zeigt, worauf Lumi wartet. Die rote Taste rechts beendet auch einen laufenden Start. Wenn „Tonweg öffnen“ oder „Echofilter starten“ stehen bleibt, warte auf die Meldung oder brich ab. Scrolle dann unter **Lokal starten**, schalte **Echofilter** aus und tippe noch einmal auf **Lokal starten**. Der Schalter gilt für lokale Gespräche auf der Watch und bleibt so eingestellt. Ohne Filter pausiert die Eingabe, während Lumi antwortet. Zum Unterbrechen tippst du auf die Figur.
+**Lumi Live.** Die Anzeige unter der Figur zeigt, worauf Lumi wartet. Die rote Taste rechts beendet auch einen laufenden Start. Wenn „Tonweg öffnen“ oder „Echofilter starten“ stehen bleibt, warte auf die Meldung oder brich ab. Scrolle dann unter **Lokal starten**, schalte **Echofilter** aus und tippe noch einmal auf **Lokal starten**. Der Schalter gilt für lokale Gespräche auf der Watch und bleibt so eingestellt. Ohne Filter beginnt der nächste Satz automatisch erst nach der Antwort. Zum Unterbrechen tippst du auf die Figur.
 
 <img src="Simulator/satz-start-40-13.png" width="162" alt="Ein Satz wartet auf das Mikrofon"> <img src="Simulator/satz-ende-40-13.png" width="162" alt="Nach Abbrechen ist die Tastatur wieder verfügbar">
 

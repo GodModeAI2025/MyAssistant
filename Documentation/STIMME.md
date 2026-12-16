@@ -28,6 +28,10 @@ Ab **0.3.0 (14)** kann dein iPhone mit Supertonic 3 die Antworten vorlesen. Du k
 
 Die Auswahl **KI-Modell → Apple Watch** bestimmt, wer den **Text** einer freien Antwort erstellt. Dafür ist NobodyWho mit LFM2.5 zuständig. Die neue **Sprachausgabe** wird davon getrennt auf dem iPhone berechnet. Auch eine auf der Uhr formulierte Antwort gelangt dafür als Text zum iPhone. Schalte **KI-Stimme erlauben** auf der Uhr aus, um sie mit der Apple-Stimme der Uhr vorlesen zu lassen.
 
+## Wenn die Uhr vor dem ersten Ton zum Zifferblatt wechselt
+
+Aktualisiere Watch und iPhone auf **0.3.0 (16)**. Frühere Versionen konnten beim Abbruch einer KI-Stimmenanfrage abstürzen. In der [Sprachdiagnose](LIVE.md#sprachdiagnose) siehst du ab Build 16, ob das iPhone die Anfrage erhalten und die Stimme erzeugt hat. Für einen Vergleich mit der Apple-Stimme genügt der Schalter **KI-Stimme erlauben** unter **Stimmen** auf der Watch. Du behältst dabei das Sprachmodell und das gewählte Profil.
+
 ## Daten und Wartezeiten
 
 Die App zerlegt die Antwort nach Möglichkeit in ganze Sätze und schreibt Zahlen für das Vorlesen aus. Der Text auf dem Bildschirm bleibt unverändert. Für die Watch erzeugt das iPhone kurze AAC-Abschnitte. Zum Kodieren und Dekodieren legen beide Geräte geschützte temporäre Dateien an, die die App im regulären Ablauf direkt wieder löscht. Die Übertragung ist an die aktuelle Sitzung gebunden. Beim Unterbrechen werden angefangene Antworten verworfen. Es gibt keine Warteschlange für eine spätere Zustellung.

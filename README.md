@@ -26,6 +26,8 @@ Die lokale Erkennung läuft auf diesem iPhone. Die Figur bewegt sich beim Antwor
 
 Unter **Lumi → KI-Stimme** auf dem iPhone kannst du für Lumi Live und das Live-Übersetzen eines von zehn Profilen wählen. Lies die Bedingungen und tippe bei Einverständnis auf **Zustimmen und aktivieren**. Supertonic 3 erzeugt die Stimme auf dem iPhone. Die Watch spielt die Antwort ab. Ohne Aktivierung spricht die Apple-Stimme. [Einrichtung, Datenschutz und Wechsel zurück](Documentation/STIMME.md).
 
+**Falls Lumi vor dem ersten Ton auf der Watch verschwindet**, aktualisiere beide Geräte auf Build 16. Die Version korrigiert einen Absturz beim Abbrechen einer KI-Stimme. Unter **Lumi → Stimmen → KI-Stimme erlauben** kannst du auf der Watch auch gezielt auf die Apple-Stimme wechseln. Dein KI-Modell zum Antworten bleibt ausgewählt.
+
 ## In beide Richtungen übersetzen
 
 1. Öffne auf dem iPhone **Lumi → Übersetzen einrichten**. Schalte die **Watch-Verbindung** ein, erlaube die Spracherkennung und prüfe Deutsch und Englisch. Lade für freie Sätze das Übersetzungspaket **Deutsch ↔ Englisch**.
@@ -44,7 +46,7 @@ Für **Deutsch ↔ Spanisch** gilt derselbe Ablauf. Bei Unsicherheit fragt Lumi 
 
 ## Mit der Uhr sprechen
 
-**Für 0.3.0 (15) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
+**Für 0.3.0 (16) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
 
 1. Öffne auf dem iPhone **Lumi → Lumi Live**. Schalte **Watch-Verbindung** ein und wähle **Spracherkennung erlauben**. Warte, bis Deutsch bereit ist.
 2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Warte auf **Live-Rückweg bestätigt**. „Freigabe aus“ bedeutet, dass die Watch-Verbindung am iPhone noch ausgeschaltet ist. Der Test verwendet kein Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** das verbundene iPhone.

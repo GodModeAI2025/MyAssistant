@@ -379,10 +379,12 @@ final class VoiceCall {
             end("Die Antwort dauert zu lange. Bitte starte erneut.", step: .timeout)
             return
         }
-        if heartbeat {
-            let data = trace?.snapshot()
-            channel?.post(.ping, diagnostics: data.flatMap { try? Wire.pack($0) })
-        }
+        if heartbeat { sendProgress() }
+    }
+
+    private func sendProgress() {
+        let data = trace?.snapshot()
+        channel?.post(.ping, diagnostics: data.flatMap { try? Wire.pack($0) })
     }
 
     private func beginSound() {
@@ -412,8 +414,8 @@ final class VoiceCall {
                     self?.trace?.mark(.routeChange)
                     self?.recoverInput("Der Tonweg hat gewechselt.")
                 }
-            } onFailure: { [weak self] error in
-                if self?.sessionID == id { self?.end(error, step: .captureError) }
+            } onFailure: { [weak self] error, step in
+                if self?.sessionID == id { self?.end(error, step: step) }
             }
             guard sessionID == id, !Task.isCancelled else { return }
             echoControl = sound.hasEchoControl
@@ -543,8 +545,13 @@ final class VoiceCall {
             }
             return
         }
-        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause, trigger: trigger)
+        // The next input packet can cancel both the answer and its voice
+        // request. Respect the echo setting even before playback begins.
+        let input = LocalVoiceInput(recognizing: phase == .transcribing, answering: responseActive, echo: echoControl)
+        guard input != .pause else { gate.clear(); return }
+        let event = gate.update(frame, power: power, speaking: input == .interrupt, pause: pause, trigger: trigger)
         if event.starts {
+            if input == .interrupt { trace?.mark(.interrupt) }
             trace?.mark(.onset)
             cancelTurn()
             let id = UUID()
@@ -822,7 +829,10 @@ final class VoiceCall {
             rendering = true
             let style = selectedStyle == preferredStyle ? selectedStyle : nil
             sound.speak(phrases.removeFirst(), language: outgoingLanguage,
-                        session: sessionID, style: style) { [weak self] voice in
+                        session: sessionID, style: style, diagnose: { [weak self] step in
+                guard let self, self.turn == id else { return }
+                self.trace?.mark(step)
+            }) { [weak self] voice in
                 guard let self, self.turn == id else { return }
                 self.activeVoice = voice
                 self.didStartSpeaking()
@@ -853,6 +863,7 @@ final class VoiceCall {
         lastStep = "Antwort auf der Watch"
         level = 0
         animate(.speak)
+        if route == .local { sendProgress() }
     }
 
     private func didFinishSpeaking() {
@@ -901,6 +912,7 @@ final class VoiceCall {
     func interrupt() {
         guard active, responseActive else { return }
         trace?.mark(.interrupt)
+        gate.clear()
         if route == .openAI {
             remoteInput.discard()
             if let turn {

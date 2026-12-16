@@ -1,6 +1,8 @@
-import AVFoundation
 import Foundation
+#if os(watchOS)
+import AVFoundation
 import WatchConnectivity
+#endif
 
 /// Replies use the Watch-initiated channel, even if the phone can't initiate
 /// a return message. No large app-context or offline transfers.
@@ -36,8 +38,11 @@ enum WatchVoice {
             }
             throw Failure.invalid
         } catch {
-            if let cancel = try? Wire.pack(request.cancel), WCSession.default.isReachable {
-                WCSession.default.sendMessageData(cancel, replyHandler: { _ in }, errorHandler: { _ in })
+            let link = WCSession.default
+            if link.activationState == .activated, link.isReachable, let cancel = try? Wire.pack(request.cancel) {
+                // Cancellation uses the iPhone's request/reply delegate too.
+                // WCSession invokes both blocks off-main, even for an empty receipt.
+                link.sendMessageData(cancel, replyHandler: { @Sendable _ in }, errorHandler: { @Sendable _ in })
             }
             throw error
         }
@@ -45,6 +50,7 @@ enum WatchVoice {
 
     private enum Failure: Error { case unavailable, invalid }
 
+    #if os(watchOS)
     nonisolated private static func decode(_ encoded: Data) throws -> Data {
         try Task.checkCancellation()
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".m4a")
@@ -69,4 +75,5 @@ enum WatchVoice {
         guard !samples.isEmpty else { throw Failure.invalid }
         return samples
     }
+    #endif
 }

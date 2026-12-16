@@ -273,7 +273,9 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
                 reply.send(Data())
                 return
             }
-            voice.handle(request, reply: reply) { [weak self] in
+            voice.handle(request, reply: reply, diagnose: { [weak self, session = request.session] step in
+                self?.live.noteVoice(step, session: session)
+            }) { [weak self] in
                 guard let self, self.enabled, self.phoneSession == nil else { return false }
                 return request.allowed(session: self.live.localID, style: self.voiceStyle)
             }

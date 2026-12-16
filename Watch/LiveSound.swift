@@ -238,7 +238,7 @@ final class LiveSound {
     private var playbackBase = 0
     private var ending: (@MainActor () -> Void)?
     private var bins: [Float] = []
-    private var failure: (@MainActor (String) -> Void)?
+    private var failure: (@MainActor (String, VoiceStep) -> Void)?
     private var binFrames = 0
     private var binPower: Float = 0
     private(set) var inputInfo: VoiceTrace.Input?
@@ -263,14 +263,14 @@ final class LiveSound {
         progress: @escaping @MainActor (String) -> Void = { _ in },
         onFrame: @escaping @MainActor (Data, Double) -> Void,
         configurationChanged: @escaping @MainActor () -> Void,
-        onFailure: @escaping @MainActor (String) -> Void
+        onFailure: @escaping @MainActor (String, VoiceStep) -> Void
     ) async throws {
         stop()
         failure = onFailure
         let instance = runningID
         let interrupted: @MainActor @Sendable (LiveAudioSession.Stop) -> Void = { [weak self] reason in
             guard let self, self.runningID == instance else { return }
-            self.failure?(reason.message)
+            self.failure?(reason.message, .captureError)
         }
         if voiceProcessing {
             do {
@@ -352,7 +352,7 @@ final class LiveSound {
         }
         let failed: @MainActor @Sendable (String) -> Void = { [weak self] message in
             guard let self, self.runningID == instance, self.capture === state, !Task.isCancelled else { return }
-            self.failure?(message)
+            self.failure?(message, .captureError)
         }
         input = Task.detached(priority: .userInitiated) {
             var conversion = PCMStream(rate: Double(rate))
@@ -397,6 +397,7 @@ final class LiveSound {
     /// Speak whole phrases in order. Interruption invalidates outputID before
     /// either the next page or the next local prediction can be scheduled.
     func speak(_ text: String, language: String, session: UUID, style: String?,
+               diagnose: @escaping @MainActor (VoiceStep) -> Void,
                first: @escaping @MainActor (String) -> Void, rendered: @escaping @MainActor () -> Void) {
         guard !useSystemForRemainder, let style, VoiceProfile.styles.contains(style) else {
             synthesize(text, language: language, first: { first("Apple") }, rendered: rendered)
@@ -409,9 +410,11 @@ final class LiveSound {
             guard !Task.isCancelled, self?.outputID == id else { return }
             if parts.isEmpty {
                 self?.neuralJob = nil
+                diagnose(.voiceFallback)
                 self?.synthesize(text, language: language, first: { first("Apple") }, rendered: rendered)
                 return
             }
+            diagnose(.voiceRequest)
             for (index, part) in parts.enumerated() {
                 let request = VoiceRequest(session: session, style: style, text: part, language: language, tempo: tempo)
                 do {
@@ -428,6 +431,7 @@ final class LiveSound {
                     guard !Task.isCancelled, let self, self.outputID == id else { return }
                     self.useSystemForRemainder = true
                     self.neuralJob = nil
+                    diagnose(.voiceFallback)
                     let suffix = index == 0 ? text : parts[index...].joined(separator: " ")
                     self.synthesize(suffix, language: language, first: { first("Apple · Ersatz") }, rendered: rendered)
                     return
@@ -442,7 +446,7 @@ final class LiveSound {
     private func synthesize(_ text: String, language: String, first: @escaping @MainActor () -> Void,
                     rendered: @escaping @MainActor () -> Void) {
         guard let voice = SpeechVoices.voice(for: language) else {
-            failure?(LiveSoundError.noVoice.localizedDescription)
+            failure?(LiveSoundError.noVoice.localizedDescription, .outputError)
             return
         }
         let id = outputID
@@ -473,7 +477,7 @@ final class LiveSound {
                 self.speech = nil
                 rendered()
             } catch {
-                if self?.outputID == id, !Task.isCancelled { self?.failure?(error.localizedDescription) }
+                if self?.outputID == id, !Task.isCancelled { self?.failure?(error.localizedDescription, .outputError) }
             }
         }
         synth.write(phrase) { @Sendable buffer in

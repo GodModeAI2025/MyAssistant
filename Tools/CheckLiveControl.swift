@@ -96,8 +96,18 @@ struct CheckLiveControl {
         let log = VoiceHistory.shared
         precondition(log.attempts.first(where: { $0.id == id })?.traces.count == 2)
         precondition(heartbeat == nil && phone.localID == id)
+        func voiceSteps() -> [VoiceStep] {
+            log.attempts.first(where: { $0.id == id })?.traces.first(where: { $0.device == .relay })?.events.map(\.step) ?? []
+        }
+        phone.noteVoice(.voiceRequest, session: UUID())
+        precondition(!voiceSteps().contains(.voiceRequest))
+        phone.noteVoice(.voiceRequest, session: id)
+        phone.noteVoice(.voiceCancelled, session: id)
+        precondition(voiceSteps().suffix(2) == [.voiceRequest, .voiceCancelled])
         let missing = try send(.ping, id, 3)
         precondition(missing == .problem && phone.localID == nil)
+        phone.noteVoice(.voiceReady, session: id)
+        precondition(!voiceSteps().contains(.voiceReady))
         let stale = try send(.local, id, text: "de-DE")
         precondition(stale == .close && phone.localID == nil)
         for available in [PhoneLanguage.german, .english] {

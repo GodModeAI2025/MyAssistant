@@ -1,5 +1,34 @@
 # Lumi 0.3.0 · Prüfstand vom 16. Dezember 2026
 
+## Build 16 auf dem Mac
+
+**KI-Stimme und Abbruch auf der Watch.** Im alten Code konnten zwei leere Rückmeldungen nach dem Abbruch einer KI-Stimme die App beenden. [WatchConnectivity](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata%28_%3Areplyhandler%3Aerrorhandler%3A%29) ruft die Antwort im Hintergrund auf. Swift 6 übernahm hier die Bindung an den Hauptthread aus dem aufrufenden Code. Der [Swift-Migrationsleitfaden](https://www.swift.org/migration/documentation/swift-6-concurrency-migration-guide/incrementaladoption/) beschreibt, wie diese Bindung bei älteren Schnittstellen zu einem Absturz führen kann.
+
+Der [Abbruchtest](../Tools/CheckVoiceCancellation.swift) übergibt die Rückmeldungen über eine [Objective-C-Schnittstelle](../Tools/WatchVoiceTransport.h) an eine Hintergrundwarteschlange. Beim alten Code endete der Prozess mit `SIGTRAP` in `_dispatch_assert_queue_fail`. Nach dem Kennzeichnen beider Rückmeldungen mit `@Sendable` bestanden Ablehnung, Übertragungsfehler, bewusstes Unterbrechen, Zeitüberschreitung und inaktive Verbindung. Verspätete Antworten wurden ebenfalls zugestellt. Der Test bricht ab, sobald ein Decoder aufgerufen würde.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Signierter Build | iPhone, Watch und Komplikation tragen 0.3.0 (16). Die Watch-App enthält arm64 und arm64_32 und belegt vor der Verkleinerung 70.728.343 Bytes. Die Prüfung umfasst die Signaturen, Modellpakete und 2.304 Zeichnungen in jedem der drei Bewegungsordner. |
+| Vergleich der Watch-Archive | Bei beiden Architekturen prüfen die Rückmeldungen im alten Build 15 den aktuellen Ausführungskontext. Im signierten Build 16 kehren sie direkt zurück. |
+| Xcode und Swift | Beide Simulatorziele über Xcode-MCP gebaut. Je 131 Tests in 21 Gruppen in Debug und Release bestanden. Release lief aus einem frischen Git-Export. Die Audiosuite blieb aus. |
+| [Diagnose](../Tests/VoiceDiagnosticsTests.swift) | Die Kurzmeldung berücksichtigt einen späteren Verbindungsabbruch auf dem iPhone und kann einen nachgereichten Abschluss der Watch zuordnen. Ereignisse für Hintergrund, KI-Stimme und Fehler bei der Ausgabe sind getrennt. |
+| Unterbrechen | Während der Erkennung bleibt der aktuelle Satz geschützt. Ohne Echofilter beginnt während der Vorbereitung kein neuer automatischer Satz. Mit Echofilter gilt bereits beim Vorbereiten die höhere Schwelle zum Dazwischenreden. Die manuelle Unterbrechung bleibt verfügbar. |
+| Weitere Prüfungen | 20 Nachrichtenwechsel mit der iPhone-Logik, 11 Start- und Abbruchfälle, zehn Diensttests, 169 WebP-Dateien und lokale Verweise geprüft. |
+
+Der Test belegt den Fehler beim Abbrechen und seine Korrektur im untersuchten Code. Für die Zuordnung eines konkreten Watch-Absturzes braucht es den zugehörigen Systembericht. Mikrofon, Spracherkennung, Sprachsynthese, Decoder, Wiedergabe und externe Modelle blieben beim Test aus.
+
+### Abbruchtest ohne Audio
+
+```sh
+mkdir -p .build
+swiftc -parse-as-library -swift-version 6 -O -import-objc-header Tools/WatchVoiceTransport.h \
+  Shared/DeviceStartup.swift Shared/VoiceProtocol.swift Shared/VoiceText.swift \
+  Shared/Relay.swift Shared/LiveProtocol.swift Shared/BilingualTranscript.swift \
+  Shared/OfflineLocale.swift Watch/WatchVoice.swift Tools/CheckVoiceCancellation.swift \
+  -o .build/CheckVoiceCancellation
+.build/CheckVoiceCancellation
+```
+
 ## Build 15 auf dem Mac
 
 **Prüfgrenze.** Die Gerätetests verwendeten feste Anzeigestände, die Logiktests Zeitpunkte, Zähler und Steuernachrichten. Mikrofon, Sprachsynthese, Spracherkennung und Wiedergabe blieben aus. Wie zuverlässig ein reales Gerätepaar Sprache erkennt, wann die Watch den Bericht zustellt und wie die Stimme klingt, ist offen.

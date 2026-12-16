@@ -56,6 +56,12 @@ enum VoiceStep: String, Codable, Sendable {
     case empty = "Kein Text erkannt"
     case recognized = "Satz erkannt"
     case thinking = "Antwort vorbereiten"
+    case voiceRequest = "KI-Stimme angefordert"
+    case voiceReady = "KI-Stimme erzeugt"
+    case voiceFailed = "KI-Stimme nicht verfügbar"
+    case voiceCancelled = "KI-Stimme abgebrochen"
+    case voiceFallback = "Wechsel zur Apple-Stimme"
+    case outputError = "Fehler bei der Sprachausgabe"
     case speaking = "Wiedergabe"
     case played = "Wiedergabe beendet"
     case interrupt = "Unterbrochen"
@@ -65,6 +71,8 @@ enum VoiceStep: String, Codable, Sendable {
     case idle = "Pausenlimit"
     case timeout = "Zeitüberschreitung"
     case connectionLost = "Verbindung unterbrochen"
+    case background = "App im Hintergrund"
+    case lowered = "Arm gesenkt"
     case captureError = "Mikrofonfehler"
     case recognitionError = "Erkennungsfehler"
     case speechCode = "Systemcode Spracherkennung"
@@ -167,6 +175,14 @@ struct VoiceAttempt: Codable, Identifiable {
         let steps = local.events.map(\.step)
         let last = steps.last { ![.ended, .idle, .failure, .listening].contains($0) }
         let remote = relay?.events.last { ![.ended, .failure].contains($0.step) }?.step
+        // A periodic snapshot may be the last thing we have after the watch
+        // disappeared. The phone's eventual timeout then supersedes it.
+        if local.device == .watch, steps.last != .ended, remote == .connectionLost {
+            if last == .thinking || last == .voiceRequest || last == .voiceFallback {
+                return "Satz erkannt. Danach ist die Verbindung zur Watch abgerissen. Der Start der Wiedergabe ist unbestätigt."
+            }
+            return "Die Verbindung zur Watch ist abgerissen. Letzter Watch-Schritt: „\(steps.last?.rawValue ?? "Start")“."
+        }
         switch last {
         case .denied: return "Die Freigabe fehlt. Prüfe Mikrofon und Spracherkennung in den Einstellungen."
         case .blocked: return "Der Start war gesperrt. Prüfe die Hinweise in Lumi Live."
@@ -175,7 +191,15 @@ struct VoiceAttempt: Codable, Identifiable {
         case .muted: return "Das Mikrofon war stummgeschaltet."
         case .timeout: return "Eine Zeitgrenze wurde erreicht. Der Verlauf zeigt den letzten Schritt."
         case .discarded: return "Der Satz wurde verworfen."
-        case .thinking: return "Der Satz wurde erkannt. Lumi hat die Antwort vorbereitet."
+        case .thinking: return "Satz erkannt. Die Vorbereitung der Antwort hat begonnen."
+        case .voiceRequest, .voiceReady: return "KI-Stimme angefordert. Der Start der Wiedergabe ist noch unbestätigt."
+        case .voiceFailed: return "Das iPhone konnte die KI-Stimme nicht bereitstellen."
+        case .voiceCancelled: return "Die Anfrage für die KI-Stimme wurde abgebrochen."
+        case .voiceFallback: return "Lumi hat auf die Apple-Stimme umgeschaltet."
+        case .outputError: return "Die Sprachausgabe ist fehlgeschlagen. Prüfe den Ausgabeweg."
+        case .background: return "Lumi ist in den Hintergrund gewechselt und hat das Gespräch beendet."
+        case .lowered: return "Die Watch hat beim Senken des Arms das Gespräch beendet."
+        case .interrupt: return "Die Antwort wurde unterbrochen."
         case .speaking: return "Die Sprachausgabe hat begonnen."
         case .flat: return "Mikrofondaten kommen an, aber über vier Sekunden war kein Pegel messbar."
         default: break

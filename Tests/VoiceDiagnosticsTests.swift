@@ -4,6 +4,64 @@ import Testing
 
 /// Only state transitions, counters and timestamps. No media or device APIs.
 struct VoiceDiagnosticsTests {
+    @Test func lostWatchAfterRecognitionIsNotACompletedReply() {
+        let id = UUID()
+        var watch = VoiceTrace(id: id, device: .watch, mode: .live)
+        var relay = VoiceTrace(id: id, device: .relay, mode: .live)
+        for step in [VoiceStep.recognized, .thinking] { watch.mark(step) }
+        for step in [VoiceStep.received, .recognized, .received, .connectionLost, .failure, .ended] {
+            relay.mark(step)
+        }
+        let attempt = VoiceAttempt(id: id, traces: [relay, watch])
+        #expect(attempt.hint.contains("erkannt"))
+        #expect(attempt.hint.contains("Verbindung"))
+        #expect(attempt.hint.contains("Wiedergabe"))
+        #expect(!attempt.hint.contains("vorbereitet"))
+        // A later final message from the watch takes precedence.
+        watch.mark(.speaking)
+        watch.mark(.played)
+        watch.mark(.listening)
+        watch.mark(.ended)
+        let complete = VoiceAttempt(id: id, traces: [watch, relay])
+        #expect(complete.hint.contains("Wiedergabe ist beendet"))
+    }
+
+    @Test func aPendingReplyCannotBeRestartedByAmbientNoise() {
+        for echo in [false, true] {
+            #expect(LocalVoiceInput(recognizing: false, answering: false, echo: echo) == .listen)
+            #expect(LocalVoiceInput(recognizing: true, answering: false, echo: echo) == .pause)
+        }
+        #expect(LocalVoiceInput(recognizing: false, answering: true, echo: false) == .pause)
+        let interruption = LocalVoiceInput(recognizing: false, answering: true, echo: true)
+        #expect(interruption == .interrupt)
+        #expect(!LiveTrigger.automatic.starts(strong: 2, speaking: interruption == .interrupt))
+        #expect(LiveTrigger.automatic.starts(strong: 4, speaking: interruption == .interrupt))
+    }
+
+    @Test func distinguishesAnInterruptedVoiceFromAnAppLeavingTheForeground() throws {
+        let id = UUID()
+        var watch = VoiceTrace(id: id, device: .watch, mode: .live)
+        var relay = VoiceTrace(id: id, device: .relay, mode: .live)
+        for step in [VoiceStep.recognized, .thinking, .voiceRequest] { watch.mark(step) }
+        relay.mark(.voiceRequest)
+        relay.mark(.voiceReady)
+        var attempt = VoiceAttempt(id: id, traces: [watch, relay])
+        #expect(attempt.report.contains("KI-Stimme erzeugt"))
+        #expect(!attempt.hint.contains("Wiedergabe hat begonnen"))
+        watch.mark(.voiceFallback)
+        watch.mark(.outputError)
+        watch.mark(.ended)
+        let final = try #require(VoiceTrace.fromWatch(Wire.pack(watch), id: id))
+        attempt = VoiceAttempt(id: id, traces: [final, relay])
+        #expect(attempt.hint.contains("Sprachausgabe"))
+        #expect(!attempt.hint.contains("Mikrofon"))
+        var leaving = VoiceTrace(id: id, device: .watch, mode: .live)
+        leaving.mark(.background)
+        leaving.mark(.ended)
+        relay.mark(.connectionLost)
+        #expect(VoiceAttempt(id: id, traces: [leaving, relay]).hint.contains("Hintergrund"))
+    }
+
     @Test func flatInputIsDifferentFromMissingAndQuietInput() {
         var signal = VoiceSignal()
         #expect(!signal.flat && signal.peak == nil)

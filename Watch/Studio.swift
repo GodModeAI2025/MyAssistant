@@ -88,8 +88,9 @@ final class Studio {
             }
             if sheet == .voice, call.active, !call.canContinue(in: value),
                value == .background || call.phase != .permission {
-                call.finish(value == .background ? "Lumi wurde verlassen. Mikrofon aus." :
-                    "Arm gesenkt. Mikrofon aus. Mit „Länger aktiv“ bleibt ein lokales Gespräch offen.")
+                call.end(value == .background ? "Lumi wurde verlassen. Mikrofon aus." :
+                    "Arm gesenkt. Mikrofon aus. Mit „Länger aktiv“ bleibt ein lokales Gespräch offen.",
+                    step: value == .background ? .background : .lowered)
             }
         } else {
             conversation.relay.update()

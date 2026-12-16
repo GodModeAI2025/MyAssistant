@@ -220,9 +220,9 @@ final class PhoneVoice {
                 guard let self, self.dialog.session == id else { return }
                 self.trace?.mark(.routeChange)
                 self.recover(id, "Der Tonweg hat gewechselt. Bitte starte erneut.")
-            } onFailure: { [weak self] issue in
+            } onFailure: { [weak self] issue, step in
                 if self?.dialog.session == id {
-                    self?.trace?.mark(.captureError)
+                    self?.trace?.mark(step)
                     self?.stop(issue)
                 }
             }
@@ -305,7 +305,7 @@ final class PhoneVoice {
             lastExchange = .now
             animate(.listen)
         }
-        guard foreground, !muted, choices == nil, phase != .recognizing else { return }
+        guard foreground, !muted, choices == nil else { return }
         if sound.outputPlaying && !echoControl {
             hold = 5
             gate.clear()
@@ -321,8 +321,13 @@ final class PhoneVoice {
             let next = min(1, max(0, (power + 54) / 44))
             if abs(next - level) > 0.04 { level = level * 0.46 + next * 0.54 }
         }
-        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause, trigger: trigger)
-        if event.starts { beginTurn() }
+        let input = LocalVoiceInput(recognizing: phase == .recognizing, answering: dialog.mayInterrupt, echo: echoControl)
+        guard input != .pause else { gate.clear(); return }
+        let event = gate.update(frame, power: power, speaking: input == .interrupt, pause: pause, trigger: trigger)
+        if event.starts {
+            if input == .interrupt { trace?.mark(.interrupt) }
+            beginTurn()
+        }
         guard let id = dialog.turn, phase == .hearing else { return }
         if event.cutShort {
             trace?.mark(.discarded)
@@ -500,7 +505,11 @@ final class PhoneVoice {
         guard dialog.turn == id, let session = dialog.session else { return }
         if let text = response.next() {
             lastStep = "Stimme vorbereiten"
-            sound.speak(text, language: outputLanguage, session: session, style: relay?.voiceStyle) { [weak self] voice in
+            sound.speak(text, language: outputLanguage, session: session, style: relay?.voiceStyle,
+                        diagnose: { [weak self] step in
+                guard let self, self.dialog.turn == id else { return }
+                self.trace?.save(step)
+            }) { [weak self] voice in
                 guard let self, self.dialog.turn == id else { return }
                 self.activeVoice = voice
                 self.dialog.speaking(id)

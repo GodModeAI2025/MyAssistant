@@ -27,6 +27,11 @@ final class PhoneLive {
     @ObservationIgnored private var recent = [UUID]()
     var localID: UUID? { route == .local ? current : nil }
 
+    func noteVoice(_ step: VoiceStep, session: UUID) {
+        guard session == localID else { return }
+        trace?.save(step)
+    }
+
     func receive(_ packet: LivePacket, enabled: Bool, allowOpenAI: Bool, device: OnDevice, phoneInUse: Bool = false,
                  reply: @escaping (Data) -> Void) {
         guard !packet.addressedToWatch, packet.valid else { reply(Data()); return }
