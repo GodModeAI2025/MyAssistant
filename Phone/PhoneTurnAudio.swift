@@ -3,15 +3,18 @@ import Foundation
 
 /// A session belongs to the whole process. Serialise activation off the main
 /// thread. A late cleanup can release only the session it originally acquired.
-private actor PhoneAudioRoute {
+private final class PhoneAudioRoute: @unchecked Sendable {
     static let shared = PhoneAudioRoute()
     private var owner: UUID?
 
-    func open(_ id: UUID, category: AVAudioSession.Category, mode: AVAudioSession.Mode) throws {
-        try Task.checkCancellation()
+    func open(_ id: UUID, category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+              request: DeviceStartup<Void>) throws {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !request.cancelled else { throw CancellationError() }
         if let owner { close(owner) }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(category, mode: mode, options: [.allowBluetoothHFP])
+        guard !request.cancelled else { throw CancellationError() }
         try session.setActive(true)
         owner = id
         // Honor wired and Bluetooth outputs. Only switch a built-in receiver
@@ -20,13 +23,14 @@ private actor PhoneAudioRoute {
             do { try session.overrideOutputAudioPort(.speaker) }
             catch { close(id); throw error }
         }
-        if Task.isCancelled {
+        if request.cancelled {
             close(id)
             throw CancellationError()
         }
     }
 
     func close(_ id: UUID) {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
         guard owner == id else { return }
         owner = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -47,6 +51,7 @@ final class PhoneTurnAudio {
     }
 
     private var current: UUID?
+    private var opening: DeviceStartup<Void>?
     private var observers: [NSObjectProtocol] = []
 
     func begin(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode = .default,
@@ -54,11 +59,19 @@ final class PhoneTurnAudio {
         end()
         let id = UUID()
         current = id
-        try await PhoneAudioRoute.shared.open(id, category: category, mode: mode)
-        guard !Task.isCancelled, current == id else {
-            await PhoneAudioRoute.shared.close(id)
-            throw CancellationError()
+        let request = DeviceStartup<Void>()
+        opening = request
+        do {
+            try await request.run(timeout: .seconds(5)) { done in
+                try PhoneAudioRoute.shared.open(id, category: category, mode: mode, request: request)
+                done(.success(()))
+            }
+            guard !Task.isCancelled, current == id else { throw CancellationError() }
+        } catch {
+            if current == id { end() }
+            throw error
         }
+        opening = nil
         let names = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
                      AVAudioSession.mediaServicesWereLostNotification, AVAudioSession.mediaServicesWereResetNotification]
         for name in names {
@@ -90,6 +103,9 @@ final class PhoneTurnAudio {
         observers.removeAll()
         guard let id = current else { return }
         current = nil
-        Task { await PhoneAudioRoute.shared.close(id) }
+        opening?.cancel()
+        opening = nil
+        // FIFO with LiveGraph.close(), even after timeout or immediate restart.
+        DeviceLane.queue.async { PhoneAudioRoute.shared.close(id) }
     }
 }

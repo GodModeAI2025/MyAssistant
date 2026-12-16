@@ -32,3 +32,21 @@ extension LiveRoute {
         self == .local && longer ? .seconds(120) : .seconds(30)
     }
 }
+
+/// The local setting is independent of the optional remote dialogue. A
+/// plain input is already the fallback and must not reopen itself on error.
+struct LiveInputMode {
+    private let route: LiveRoute
+    private(set) var useEcho: Bool
+
+    init(route: LiveRoute, preferEcho: Bool) {
+        self.route = route
+        useEcho = route == .openAI || preferEcho
+    }
+
+    mutating func retryWithoutEcho() -> Bool {
+        guard route == .local, useEcho else { return false }
+        useEcho = false
+        return true
+    }
+}

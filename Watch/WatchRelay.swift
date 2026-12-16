@@ -41,7 +41,9 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         }
     }
 
-    func update() {
+    // A microphone tap only needs the current connection. Keep model file
+    // checks and context writes out of the recording start path.
+    func update(syncInstaller: Bool = true) {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else {
             connected = false
             directStatus = nil
@@ -58,7 +60,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         supportsLive = (directStatus?.protocolVersion ?? (status["liveVersion"] as? Int)) == LiveProbe.version
         openAIEnabled = directStatus?.openAI ?? (status["liveOpenAI"] as? Bool == true)
         speechLocales = directStatus?.locales ?? (status["speech"] as? [String])
-        installer.sync()
+        if syncInstaller { installer.sync() }
     }
 
     func checkConnection() {

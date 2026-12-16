@@ -33,6 +33,7 @@ final class Conversation {
     let relay = WatchRelay()
     @ObservationIgnored private let microphone = VoiceCapture()
     var awaitingPermission: Bool { microphone.awaitingPermission }
+    private(set) var startStep = ""
     @ObservationIgnored private let speech = SpeechOutput()
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var watchModel = WatchModel()
@@ -209,6 +210,14 @@ final class Conversation {
         responseKind = .idle
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func showStartingPreview() {
+        guard studio?.audible == false, phase == .ready else { return }
+        startStep = "Mikrofon starten"
+        phase = .starting
+    }
+    #endif
+
     func startDialogue() {
         guard !cloud, studio?.audible == true else { return }
         dialogueTurns = 4
@@ -218,7 +227,7 @@ final class Conversation {
     func record() {
         guard studio?.foreground == true, studio?.sheet == .live else { return }
         stop(keepDialogue: true)
-        relay.update()
+        relay.update(syncInstaller: false)
         if let reason = recordingProblem {
             fail(reason)
             return
@@ -229,6 +238,9 @@ final class Conversation {
         microphone.start(canRecord: { [weak self] in
             guard let self, self.turn == id, let studio = self.studio else { return false }
             return studio.foreground && studio.sheet == .live
+        }, onStep: { [weak self] step in
+            guard let self, self.turn == id else { return }
+            self.startStep = step
         }) { [weak self] value in
             guard let self, self.turn == id, self.studio?.foreground == true else { return }
             if self.phase != .listening {

@@ -8,6 +8,21 @@ private typealias LiveAudioSession = PhoneTurnAudio
 private typealias LiveAudioSession = WatchTurnAudio
 #endif
 
+/// A permission sheet may briefly hide the app. Bound the wait and never
+/// start I/O until the owning view confirms that it is visible again.
+@MainActor
+enum MicrophonePermission {
+    static func request() async throws -> Bool {
+        let request = DeviceStartup<Bool>()
+        return try await request.requestAccess { complete in
+            guard !request.cancelled else { return }
+            AVAudioApplication.requestRecordPermission { @Sendable granted in
+                complete(.success(granted))
+            }
+        }
+    }
+}
+
 /// Read from the input tap without taking a lock. Odd generations are muted.
 /// A fast mute/unmute must not release any already queued fragment.
 private final class CaptureState: Sendable {
@@ -119,6 +134,78 @@ private final class PCMStream {
     }
 }
 
+/// One owner at a time. DeviceLane creates and starts the graph, then the
+/// main actor may use its player. The main actor removes all live references
+/// before handing it back to DeviceLane for teardown, including on timeout.
+private final class LiveGraph: @unchecked Sendable {
+    private(set) var engine: AVAudioEngine?
+    private(set) var player: AVAudioPlayerNode?
+    private var installed = false
+    private(set) var echo = false
+
+    func open(voiceProcessing: Bool, outputRate: Int, state: CaptureState,
+              packets continuation: AsyncThrowingStream<CaptureBlock, Error>.Continuation,
+              request: DeviceStartup<Void>) throws {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !request.cancelled else { throw CancellationError() }
+        let graph = AVAudioEngine()
+        engine = graph
+        let mic = graph.inputNode
+        if voiceProcessing { try mic.setVoiceProcessingEnabled(true) }
+        guard !request.cancelled else { throw CancellationError() }
+        let format = mic.outputFormat(forBus: 0)
+        guard format.channelCount > 0, format.sampleRate.isFinite, format.sampleRate > 0,
+              graph.outputNode.outputFormat(forBus: 0).channelCount > 0,
+              let playback = AVAudioFormat(standardFormatWithSampleRate: Double(outputRate), channels: 1) else {
+            throw LiveSoundError.preparation
+        }
+        let player = AVAudioPlayerNode()
+        self.player = player
+        graph.attach(player)
+        graph.connect(player, to: graph.mainMixerNode, format: playback)
+        guard !request.cancelled else { throw CancellationError() }
+        let size = AVAudioFrameCount(max(256, format.sampleRate * 0.04))
+        if #available(iOS 27, watchOS 27, *) {
+            try mic.installAudioTap(onBus: 0, bufferSize: size, format: nil) { @Sendable readOnly, _ in
+                guard let token = state.generation, readOnly.frameLength > 0 else { return }
+                let part = CaptureBlock(generation: token, buffer: OwnedBuffer(readOnly))
+                if case .dropped = continuation.yield(part) {
+                    continuation.finish(throwing: LiveSoundError.lag)
+                }
+            }
+        } else {
+            mic.installTap(onBus: 0, bufferSize: size, format: nil) { @Sendable buffer, _ in
+                guard let token = state.generation, let owned = OwnedBuffer(copying: buffer) else { return }
+                if case .dropped = continuation.yield(CaptureBlock(generation: token, buffer: owned)) {
+                    continuation.finish(throwing: LiveSoundError.lag)
+                }
+            }
+        }
+        installed = true
+        guard !request.cancelled else { throw CancellationError() }
+        graph.prepare()
+        guard !request.cancelled else { throw CancellationError() }
+        try graph.start()
+        echo = mic.isVoiceProcessingEnabled
+        if request.cancelled { close(); throw CancellationError() }
+    }
+
+    func setInputMuted(_ muted: Bool) {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        if echo { engine?.inputNode.isVoiceProcessingInputMuted = muted }
+    }
+
+    func close() {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        if installed { engine?.inputNode.removeTap(onBus: 0) }
+        installed = false
+        if player?.isPlaying == true { player?.stop() }
+        engine?.stop()
+        player = nil
+        engine = nil
+    }
+}
+
 /// One audio graph for mic, echo reference and assistant playback. Retains the
 /// route between turns and never plays the mic back through the mixer.
 @MainActor
@@ -134,7 +221,8 @@ final class LiveSound {
     private var speechSource: AsyncThrowingStream<OwnedBuffer, Error>.Continuation?
     private var outputID = UUID()
     private var runningID = UUID()
-    private var installed = false
+    private var opening: DeviceStartup<Void>?
+    private var graphOwner: LiveGraph?
     private var queued = 0
     private var scheduled = 0
     private var completed = 0
@@ -154,11 +242,16 @@ final class LiveSound {
 
     func muteInput(_ muted: Bool) {
         capture?.setMuted(muted)
-        if hasEchoControl { engine?.inputNode.isVoiceProcessingInputMuted = muted }
+        // The atomic gate takes effect immediately, even when the device is busy.
+        if hasEchoControl, let graphOwner {
+            DeviceLane.queue.async { graphOwner.setInputMuted(muted) }
+        }
     }
 
     func start(
-        rate: Int, voiceProcessing: Bool, onFrame: @escaping @MainActor (Data, Double) -> Void,
+        rate: Int, voiceProcessing: Bool, remote: Bool = false,
+        progress: @escaping @MainActor (String) -> Void = { _ in },
+        onFrame: @escaping @MainActor (Data, Double) -> Void,
         configurationChanged: @escaping @MainActor () -> Void,
         onFailure: @escaping @MainActor (String) -> Void
     ) async throws {
@@ -171,11 +264,12 @@ final class LiveSound {
         }
         if voiceProcessing {
             do {
+                progress("Tonweg öffnen")
                 try await audio.begin(.playAndRecord, mode: .voiceChat, interrupted: interrupted)
                 guard instance == runningID, !Task.isCancelled else { throw CancellationError() }
-                let graph = AVAudioEngine()
-                try graph.inputNode.setVoiceProcessingEnabled(true)
-                try run(graph, rate: rate, instance: instance, onFrame: onFrame, changed: configurationChanged)
+                progress("Echofilter starten")
+                try await run(voiceProcessing: true, rate: rate, instance: instance, onFrame: onFrame,
+                              changed: configurationChanged)
                 return
             } catch {
                 guard instance == runningID, !Task.isCancelled, !(error is CancellationError) else {
@@ -183,55 +277,43 @@ final class LiveSound {
                 }
                 clearGraph()
                 audio.end()
+                // Local controllers already have one guarded retry for both
+                // setup errors and a missing first packet. Never retry twice.
+                if error is StartupTimeout || !remote { throw error }
             }
         }
         // Some routes have no voice processing unit. Gate input during playback.
+        progress("Tonweg öffnen")
         try await audio.begin(.playAndRecord, interrupted: interrupted)
         guard instance == runningID, !Task.isCancelled else { throw CancellationError() }
-        try run(AVAudioEngine(), rate: rate, instance: instance, onFrame: onFrame, changed: configurationChanged)
+        progress("Mikrofon starten")
+        try await run(voiceProcessing: false, rate: rate, instance: instance, onFrame: onFrame, changed: configurationChanged)
     }
 
-    private func run(_ graph: AVAudioEngine, rate: Int, instance: UUID,
+    private func run(voiceProcessing: Bool, rate: Int, instance: UUID,
                      onFrame: @escaping @MainActor (Data, Double) -> Void,
-                     changed: @escaping @MainActor () -> Void) throws {
-        engine = graph
-        let mic = graph.inputNode
-        let format = mic.outputFormat(forBus: 0)
-        guard format.channelCount > 0, format.sampleRate > 0,
-              graph.outputNode.outputFormat(forBus: 0).channelCount > 0,
-              let playback = AVAudioFormat(standardFormatWithSampleRate: Double(Self.rate), channels: 1) else {
-            throw LiveSoundError.preparation
-        }
-        let player = AVAudioPlayerNode()
-        self.player = player
-        graph.attach(player)
-        graph.connect(player, to: graph.mainMixerNode, format: playback)
+                     changed: @escaping @MainActor () -> Void) async throws {
         let state = CaptureState()
         capture = state
         let (stream, continuation) = AsyncThrowingStream<CaptureBlock, Error>.makeStream(
             bufferingPolicy: .bufferingOldest(10))
         source = continuation
-        let size = AVAudioFrameCount(max(256, format.sampleRate * 0.04))
-        if #available(iOS 27, watchOS 27, *) {
-            try mic.installAudioTap(onBus: 0, bufferSize: size, format: nil) { @Sendable readOnly, _ in
-                guard let token = state.generation, readOnly.frameLength > 0 else { return }
-                let part = CaptureBlock(generation: token, buffer: OwnedBuffer(readOnly))
-                if case .dropped = continuation.yield(part) {
-                    continuation.finish(throwing: LiveSoundError.lag)
-                }
-            }
-        } else {
-            mic.installTap(onBus: 0, bufferSize: size, format: nil) { @Sendable buffer, _ in
-                guard let token = state.generation, let owned = OwnedBuffer(copying: buffer) else { return }
-                if case .dropped = continuation.yield(CaptureBlock(generation: token, buffer: owned)) {
-                    continuation.finish(throwing: LiveSoundError.lag)
-                }
-            }
+        let request = DeviceStartup<Void>()
+        let prepared = LiveGraph()
+        let outputRate = Self.rate
+        opening = request
+        graphOwner = prepared
+        try await request.run(timeout: .seconds(4)) { done in
+            try prepared.open(voiceProcessing: voiceProcessing, outputRate: outputRate, state: state,
+                              packets: continuation, request: request)
+            done(.success(()))
         }
-        installed = true
-        graph.prepare()
-        try graph.start()
-        hasEchoControl = mic.isVoiceProcessingEnabled
+        guard instance == runningID, opening === request, !Task.isCancelled,
+              let graph = prepared.engine, let output = prepared.player else { throw CancellationError() }
+        opening = nil
+        engine = graph
+        player = output
+        hasEchoControl = prepared.echo
         engineChange = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: graph, queue: nil
         ) { @Sendable [weak self] _ in
@@ -242,19 +324,34 @@ final class LiveSound {
                 self.changeCheck?.cancel()
                 self.changeCheck = Task { [weak self] in
                     do { try await Task.sleep(for: .milliseconds(130)) } catch { return }
-                    guard let self, self.runningID == instance, self.engine?.isRunning == false else { return }
-                    changed()
+                    guard let self, self.runningID == instance, self.graphOwner === prepared else { return }
+                    DeviceLane.queue.async { [weak self] in
+                        guard prepared.engine?.isRunning == false else { return }
+                        Task { @MainActor in
+                            guard let self, self.runningID == instance, self.graphOwner === prepared else { return }
+                            changed()
+                        }
+                    }
                 }
             }
         }
-        input = Task { [weak self] in
+        let accept: @MainActor @Sendable (Data, Double, UInt) -> Void = { [weak self] packet, power, epoch in
+            guard let self, self.runningID == instance, self.capture === state, state.generation == epoch,
+                  !Task.isCancelled else { return }
+            onFrame(packet, power)
+        }
+        let failed: @MainActor @Sendable (String) -> Void = { [weak self] message in
+            guard let self, self.runningID == instance, self.capture === state, !Task.isCancelled else { return }
+            self.failure?(message)
+        }
+        input = Task.detached(priority: .userInitiated) {
             var conversion = PCMStream(rate: Double(rate))
             var generation: UInt = 0
             let bytesPerSlice = rate * 2 / 25
             var buffer = Data()
             do {
                 for try await part in stream {
-                    guard !Task.isCancelled, self?.runningID == instance else { return }
+                    guard !Task.isCancelled else { return }
                     guard state.generation == part.generation else { continue }
                     if generation != part.generation {
                         // This callback can still straddle the unmute boundary.
@@ -265,7 +362,7 @@ final class LiveSound {
                     }
                     buffer.append(try conversion.convert(part.buffer.value))
                     while buffer.count >= bytesPerSlice {
-                        guard !Task.isCancelled, self?.runningID == instance else { return }
+                        guard !Task.isCancelled else { return }
                         let packet = Data(buffer.prefix(bytesPerSlice))
                         buffer.removeFirst(bytesPerSlice)
                         let power = packet.withUnsafeBytes { bytes in
@@ -276,11 +373,11 @@ final class LiveSound {
                             }
                             return 10 * log10(max(1e-10, sum * 2 / Double(bytes.count)))
                         }
-                        onFrame(packet, power)
+                        await accept(packet, power, part.generation)
                     }
                 }
             } catch {
-                if self?.runningID == instance, !Task.isCancelled { self?.failure?(error.localizedDescription) }
+                await failed(error.localizedDescription)
             }
         }
     }
@@ -421,7 +518,7 @@ final class LiveSound {
         synthesizer?.stopSpeaking(at: .immediate)
         synthesizer = nil
         ending = nil
-        player?.stop()
+        if outputPlaying { player?.stop() }
         queued = 0
         outputPlaying = false
         scheduled = 0
@@ -443,13 +540,16 @@ final class LiveSound {
         capture = nil
         source?.finish()
         source = nil
-        if installed { engine?.inputNode.removeTap(onBus: 0) }
-        installed = false
-        cancelOutput()
-        engine?.stop()
+        opening?.cancel()
+        opening = nil
         engine = nil
         player = nil
+        cancelOutput()
         hasEchoControl = false
+        if let graphOwner {
+            self.graphOwner = nil
+            DeviceLane.queue.async { graphOwner.close() }
+        }
     }
 
     func stop() {

@@ -118,7 +118,7 @@ final class OnDevice {
         Task { await finishRequest() }
     }
 
-    func authorizeSpeech() async -> Bool {
+    func authorizeSpeech(needing locales: [String]) async -> Bool {
         guard !requestingPermission else { return false }
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             requestingPermission = true
@@ -126,15 +126,20 @@ final class OnDevice {
         } else {
             refresh()
         }
-        if permission == .authorized && speechLanguages.count < PhoneLanguage.allCases.count {
-            await inventory?.value
+        // An optional language inventory must never stall a German call.
+        if permission == .authorized {
+            for _ in 0..<30 {
+                guard !Task.isCancelled else { return false }
+                if inventory == nil || locales.allSatisfy(speechLanguages.map(\.rawValue).contains) { break }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
+            }
         }
         return permission == .authorized
     }
 
     private func finishRequest() async {
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() }
+        _ = try? await DeviceStartup<Void>().requestAccess { complete in
+            SFSpeechRecognizer.requestAuthorization { @Sendable _ in complete(.success(())) }
         }
         requestingPermission = false
         refresh()

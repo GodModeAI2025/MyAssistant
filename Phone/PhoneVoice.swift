@@ -95,23 +95,32 @@ final class PhoneVoice {
         retry = false
         lastStep = "Spracherkennung"
         startTask = Task { [weak self] in
-            let granted = await device.authorizeSpeech()
+            let needed = ["de-DE"] + (language.map { [$0.localeID] } ?? [])
+            let granted = await device.authorizeSpeech(needing: needed)
             guard let self, self.dialog.session == id, !Task.isCancelled else { return }
             if !granted {
+                if device.permission == .notDetermined {
+                    self.stop("Freigabe ausstehend. Prüfe die Spracherkennung in Lumi Live.")
+                    return
+                }
                 self.needsSettings = device.permission == .denied
                 self.stop(device.permission == .restricted ? "Die Spracherkennung ist auf diesem iPhone gesperrt." :
                     "Erlaube die Spracherkennung in den Einstellungen für Lumi.")
                 return
             }
             guard await self.waitForForeground(id) else { return }
-            let needed = ["de-DE"] + (language.map { [$0.localeID] } ?? [])
             if let missing = needed.first(where: { !device.speechLanguages.map(\.rawValue).contains($0) }) {
                 let name = PhoneLanguage(rawValue: missing)?.name ?? missing
                 self.stop("Die lokale Spracherkennung für \(name) ist noch nicht bereit. Prüfe die Sprache in Lumi Live.")
                 return
             }
             self.lastStep = "Mikrofonfreigabe"
-            let allowed = await AVAudioApplication.requestRecordPermission()
+            let allowed: Bool
+            do { allowed = try await MicrophonePermission.request() }
+            catch {
+                if self.dialog.session == id { self.stop("Freigabe ausstehend. Prüfe den Mikrofonzugriff für Lumi.") }
+                return
+            }
             guard self.dialog.session == id, !Task.isCancelled else { return }
             guard allowed else {
                 self.needsSettings = true
@@ -142,7 +151,11 @@ final class PhoneVoice {
         changed = .now
         lastSignal = .now
         do {
-            try await sound.start(rate: 16_000, voiceProcessing: !retry) { [weak self] frame, power in
+            try await sound.start(rate: 16_000, voiceProcessing: !retry, progress: { [weak self] step in
+                guard let self, self.dialog.session == id else { return }
+                self.lastStep = step
+                self.lastSignal = .now
+            }) { [weak self] frame, power in
                 guard let self, self.dialog.session == id else { return }
                 self.observe(frame, power: power, session: id)
             } configurationChanged: { [weak self] in
@@ -156,6 +169,7 @@ final class PhoneVoice {
             startTask = nil
         } catch {
             guard dialog.session == id, !Task.isCancelled else { return }
+            if error is StartupTimeout { stop("Der Mikrofonstart dauert zu lange. Bitte versuche es erneut."); return }
             recover(id, "Das iPhone-Mikrofon konnte nicht starten (AV \((error as NSError).code)).")
         }
     }
@@ -446,8 +460,8 @@ final class PhoneVoice {
         timer = nil
         startTask?.cancel()
         startTask = nil
-        discardWork()
         sound.stop()
+        discardWork()
         relay?.releasePhone(id)
         device = nil
         relay = nil

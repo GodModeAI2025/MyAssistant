@@ -36,6 +36,7 @@ private struct LiveStart: View {
     let call: VoiceCall
     @State private var showRemote = false
     @State private var keepListening = false
+    @AppStorage("live.echoFilter") private var preferEcho = true
     private var link: WatchRelay { studio.conversation.relay }
 
     var body: some View {
@@ -99,13 +100,20 @@ private struct LiveStart: View {
                         .foregroundStyle(Color.lagoon)
                 }
                 Button {
-                    call.start(.local, keepListening: keepListening)
+                    call.start(.local, keepListening: keepListening, preferEcho: preferEcho)
                 } label: {
                     Label("Lokal starten", systemImage: "waveform")
                         .font(.footnote.bold()).foregroundStyle(Color.lagoon)
                 }
                 .accessibilityIdentifier("startLocalLive")
                 .disabled(link.probing || localIssue != nil)
+                Toggle("Echofilter", isOn: $preferEcho)
+                    .accessibilityIdentifier("localEchoFilter")
+                    .accessibilityHint("Ausschalten, wenn der Mikrofonstart stockt.")
+                if !preferEcho {
+                    Text("Während Lumi spricht, pausiert die Eingabe. Tippe auf die Figur, um zu unterbrechen.")
+                        .font(.footnote)
+                }
                 if let localIssue {
                     Label(localIssue, systemImage: "info.circle")
                         .foregroundStyle(Color.coral).font(.footnote)
@@ -325,13 +333,15 @@ private struct LiveStage: View {
                         .id(call.phase)
                     } else {
                         HStack(spacing: 5) {
-                            if call.connecting || call.awaitingInput { ProgressView().controlSize(.mini) }
-                            Text(call.awaitingInput ? "Mikrofon startet" :
-                                    call.connecting ? "Einen Moment" : call.muted ? "Mikrofon aus" : "Sprich einfach")
+                            if call.connecting || call.awaitingInput {
+                                ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(call.progressText)
                                 .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .foregroundStyle(Color.lagoon)
-                        .frame(maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
                 HStack(spacing: compact ? 3 : 7) {

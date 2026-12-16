@@ -1,6 +1,8 @@
 # Mit Lumi auf dem iPhone und der Apple Watch sprechen
 
-**In 0.3.0 (12) gibt es zwei Gesprächsstarts.** Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl auf der Watch legt fest, wo eine freie Frage beantwortet wird. Sie schaltet das Mikrofon des iPhones nicht ein.
+**Lumi 0.3.0 (13)**
+
+Entscheide zuerst, in welches Gerät du sprechen möchtest. Die Modellauswahl auf der Watch legt fest, wo eine freie Frage beantwortet wird. Sie schaltet das Mikrofon des iPhones nicht ein.
 
 | Du sprichst in … | So startest du | Wo antwortet Lumi? |
 | --- | --- | --- |
@@ -30,9 +32,9 @@ Für **Deutsch ↔ Englisch** oder **Deutsch ↔ Spanisch** wähle das Paar vor 
 
 ## Vor dem ersten Wort auf der Watch
 
-<img src="Simulator/iphone-live-12.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-12.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
+<img src="Simulator/iphone-live-13.png" width="224" alt="Buildnummer oben in Lumi Live auf dem iPhone"> <img src="Simulator/live-build-13.png" width="180" alt="Buildnummer auf der Watch über der Verbindungsprüfung">
 
-Für die aktuelle Beta auf beiden Geräten Build 12 installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
+Für die aktuelle Beta auf beiden Geräten **Build 13** installieren. Die Buildnummer steht auf dem iPhone in **Lumi Live** ganz oben und auf der Watch über **Verbindung prüfen**. Falls die Zahlen voneinander abweichen, öffne auf dem iPhone in TestFlight die Details der App und aktualisiere auch die Watch-App.
 
 1. **Auf dem iPhone** unter **Lumi → Lumi Live** die **Watch-Verbindung** einschalten. Einmal **Spracherkennung erlauben** antippen und die Freigabe bestätigen. Warte auf „Deutsch ist bereit“. Fehlt Deutsch, tippe auf **Verfügbarkeit neu prüfen** oder lade unter **Diktatsprachen** die deutsche Erkennung. Falls du die Freigabe früher abgelehnt hast, führt der Link in die Einstellungen.
 2. **Auf der Watch** oben links **Lumi → Lumi Live → Verbindung prüfen** öffnen. Zuerst fragt die Uhr die Bereitschaft des iPhones ab. Die Millisekunden gelten für diese Nachricht. Danach prüft die Uhr den Rückweg einer inhaltslosen Live-Nachricht. Warte auf **Live-Rückweg bestätigt**. Diese Prüfung öffnet weder das Mikrofon noch eine Erkennungssitzung und fragt keinen KI-Dienst an.
@@ -71,6 +73,18 @@ Die Rechnungen sind als Texte geprüft. Was die Erkennung am Handgelenk aus dein
 - **Stummschalten** mit der Mikrofontaste links. Eine angefangene Eingabe wird verworfen. Die Sitzung bleibt offen. Tippe erneut, um weiterzusprechen.
 - **Beenden** mit der roten Taste rechts. Auf dem iPhone geht das auch in **Lumi Live → Live auf der Uhr beenden**. Wenn du Lumi verlässt oder die Verbindung abreißt, endet das Gespräch. Es gibt keinen automatischen Neustart.
 - **Stimme und Tempo** änderst du unter **Stimmen**. Standardmäßig wählt Lumi bevorzugt die passende regionale Variante in der höchsten verfügbaren Qualität. Wenn Lumi zu früh antwortet, wähle eine längere Sprechpause. Für die Erkennung eines einzelnen Beitrags in Live sind bis zu 24 Sekunden vorgesehen.
+
+## Wenn der Mikrofonstart stockt
+
+<img src="Simulator/live-start-40-13.png" width="162" alt="Die kleine Watch meldet Echofilter starten und zeigt die rote Taste"> <img src="Simulator/live-ende-40-13.png" width="162" alt="Nach dem Auflegen ist das Gespräch beendet"> <img src="Simulator/live-echo-46-13.png" width="185" alt="Ausgeschalteter Echofilter mit Hinweis zum Unterbrechen">
+
+**Lumi Live.** Die Anzeige unter der Figur zeigt, worauf Lumi wartet. Die rote Taste rechts beendet auch einen laufenden Start. Wenn „Tonweg öffnen“ oder „Echofilter starten“ stehen bleibt, warte auf die Meldung oder brich ab. Scrolle dann unter **Lokal starten**, schalte **Echofilter** aus und tippe noch einmal auf **Lokal starten**. Der Schalter gilt für lokale Gespräche auf der Watch und bleibt so eingestellt. Ohne Filter pausiert die Eingabe, während Lumi antwortet. Zum Unterbrechen tippst du auf die Figur.
+
+<img src="Simulator/satz-start-40-13.png" width="162" alt="Ein Satz wartet auf das Mikrofon"> <img src="Simulator/satz-ende-40-13.png" width="162" alt="Nach Abbrechen ist die Tastatur wieder verfügbar">
+
+**Ein Satz.** Die orange Taste mit dem Quadrat bricht den Start ab. Nach einem fehlgeschlagenen Live-Start öffnest du über **Satzweise sprechen** den kurzen Dialog. **Ein Satz** verwendet einen eigenen Aufnahmeweg. Du kannst auch mit der Tastatur weitermachen.
+
+*Die Bilder zeigen simulierte Wartezustände und Abbruch auf der Watch. Beim Prüfen blieben Mikrofon und Ton aus.*
 
 ## Zu zweit übersetzen
 
@@ -138,6 +152,8 @@ Nach dem Beenden mit der roten Taste zeigt **Letzte Zeit** die letzte verfügbar
 | Deutsch noch nicht bereit | Auf dem iPhone Spracherkennung und Verfügbarkeit der Sprache prüfen. Text bleibt über **Ein Satz & Text** erreichbar. |
 | Freie Fragen benötigen ein Modell | **KI-Modell** öffnen. Watch-Modell installieren oder mit freigegebenem iPhone **Automatisch** wählen. |
 | „Zuletzt · Verbindung zum iPhone“ oder WC-Code | „Verbindung prüfen“ öffnen. Steht dort nur „iPhone erreicht“, fehlt die Bestätigung über den Live-Kanal. |
+| „Zuletzt · Mikrofonfreigabe“ | Prüfe die Freigabe für Lumi. Hebe nach dem Systemdialog den Arm und bleibe in der App. |
+| „Zuletzt · Tonweg öffnen“, „Echofilter starten“ oder „Mikrofon starten“ | Beende ein anderes aktives Gespräch. [Versuche es einmal ohne Echofilter](#wenn-der-mikrofonstart-stockt). |
 | „Zuletzt · iPhone bereit“, „Warte auf Mikrofon“ oder AV-Code | Bei einer Systemunterbrechung erst das andere Gespräch beenden. Am Handgelenk die Mikrofonfreigabe und den Tonweg prüfen. Dann neu starten oder **Satzweise sprechen** wählen. |
 | „Zuletzt · Erkennung auf dem iPhone“ | In **Lumi Live** auf dem iPhone die angezeigte Sprache prüfen. Zur Eingrenzung die Meldung mit Code und dem letzten Schritt festhalten. |
 | „Zuletzt · Satz erkannt · Antwort“ | Die Erkennung hat bereits einen Satz geliefert. Prüfe, ob das gewählte Sprachmodell oder beim Übersetzen das Sprachpaket bereit ist. |
@@ -148,7 +164,7 @@ Nach einem vergeblichen Start zeigt **Zuletzt** nur den erreichten Schritt an. F
 
 ## Wie die Geräte zusammenarbeiten
 
-Für **Lokal starten** wartet die Uhr nach dem Berechtigungsdialog, bis Lumi wieder sichtbar ist. Das iPhone bestätigt den Start als Antwort auf die Anfrage der Uhr. Die Uhr öffnet danach das Mikrofon. Bei einem Startproblem ohne begonnenen Beitrag versucht sie es einmal ohne Echofilter. Fehlt das Signal weiter, endet die Sitzung. Eine Unterbrechung des Systems oder das Trennen eines Audiogeräts beendet die Sitzung direkt.
+Für **Lokal starten** wartet die Uhr nach dem Berechtigungsdialog, bis Lumi wieder sichtbar ist. Das iPhone bestätigt den Start als Antwort auf die Anfrage der Uhr. Die Uhr öffnet danach das Mikrofon. Wenn der Echofilter fehlschlägt oder das erste Signal ausbleibt, kann Lumi vor dem ersten Beitrag einmal ohne Filter neu ansetzen. Bei einer abgelaufenen Startfrist endet der Versuch direkt. Fehlt das Signal weiter, endet die Sitzung. Eine Unterbrechung des Systems oder das Trennen eines Audiogeräts beendet die Sitzung direkt.
 
 Das iPhone liefert auch erkannte Texte auf dem Antwortweg der Uhr zurück. Dafür braucht es keine zweite, vom iPhone ausgehende Verbindung. Für die Zuordnung prüft Lumi die Kennungen von Sitzung und Beitrag sowie die Nachrichtenfolge. Beim Auflegen am iPhone erhält die Uhr nach Möglichkeit sofort ein Stoppsignal. Als Absicherung weist das iPhone die nächste Nachricht der Uhr zurück. Auch in Sprechpausen prüft die Uhr die Verbindung alle drei Sekunden.
 

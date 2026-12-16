@@ -38,12 +38,14 @@ Für **Deutsch ↔ Spanisch** gilt derselbe Ablauf. Bei Unsicherheit fragt Lumi 
 
 ## Mit der Uhr sprechen
 
-**Für 0.3.0 (12) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
+**Für 0.3.0 (13) bitte iPhone und Watch gemeinsam aktualisieren.** Die Buildnummer steht auf dem iPhone oben in **Lumi Live** und auf der Uhr über **Verbindung prüfen**. Die lokale Spracherkennung schickt ihre Ergebnisse direkt als Antwort auf die Nachricht der Uhr zurück. Du kannst im Gespräch Rückfragen stellen, ohne jedes Mal auf das Mikrofon zu tippen.
 
 1. Öffne auf dem iPhone **Lumi → Lumi Live**. Schalte **Watch-Verbindung** ein und wähle **Spracherkennung erlauben**. Warte, bis Deutsch bereit ist.
 2. Tippe auf der Watch oben links auf **Lumi → Lumi Live → Verbindung prüfen**. Warte auf **Live-Rückweg bestätigt**. „Freigabe aus“ bedeutet, dass die Watch-Verbindung am iPhone noch ausgeschaltet ist. Der Test verwendet kein Mikrofon. Für freie Fragen nimm das unten beschriebene Watch-Modell oder wähle unter **KI-Modell → Automatisch** das verbundene iPhone.
 3. Für das Gespräch **Ton** einschalten und **Lokal starten** antippen. Erst dann fragt die Uhr nach der Mikrofonfreigabe. Warte auf **Höre zu**. Mit „Was sind fünfzehn Prozent von achtzig?“ und „Und mal drei?“ kannst du auch ohne Sprachmodell beginnen.
 4. Tippe zum Unterbrechen auf die Figur. Bei aktivem Echofilter kannst du auch dazwischenreden. Mit „Lumi, stopp“ oder der **roten Taste** beendest du das lokale Gespräch. **Letzte Zeit** zeigt danach technische Zeitwerte für die letzte Antwort.
+
+**Wenn der Mikrofonstart stockt**, kannst du schon beim Warten die rote Taste drücken. Scrolle in **Lumi Live** bis direkt unter **Lokal starten**, schalte **Echofilter** aus und versuche es erneut. Dann kannst du Lumi beim Antworten durch Antippen der Figur unterbrechen. [So sieht der Start auf der Uhr aus](Documentation/LIVE.md#wenn-der-mikrofonstart-stockt)
 
 **Falls Live abbricht**, zeigt die Watch unter **Zuletzt** den letzten Schritt und darunter eine Erklärung. Über **Satzweise sprechen** kannst du mit getrennten Aufnahme- und Antwortphasen weitermachen. Die [Fehlerhilfe](Documentation/LIVE.md#wenn-etwas-fehlt) erklärt die Anzeigen. Das iPhone übernimmt die Erkennung auch bei der Modellauswahl „Apple Watch“.
 

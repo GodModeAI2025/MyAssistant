@@ -4,23 +4,20 @@ import Foundation
 @MainActor
 final class VoiceCapture {
     private(set) var detectionDelay: Int?
-    private var silenceLimit = 0.68
     private let audio = WatchTurnAudio()
     private(set) var awaitingPermission = false
     private var startup: Task<Void, Never>?
     private var turn: UUID?
-    private var recorder: AVAudioRecorder?
-    private var delegate: RecordingEvents?
-    private var file: URL?
-    private var metering: Task<Void, Never>?
-    private var activity = VoiceActivity()
-    private var levelHandler: (@MainActor (Double) -> Void)?
+    private var deadline: Task<Void, Never>?
+    private var opening: DeviceStartup<Void>?
+    private var input: SentenceRecorder?
     private var completion: (@MainActor (Result<Data, Error>) -> Void)?
 
     isolated deinit { cancel() }
 
     func start(
         canRecord: @escaping @MainActor () -> Bool,
+        onStep: @escaping @MainActor (String) -> Void,
         onLevel: @escaping @MainActor (Double) -> Void,
         onEnd: @escaping @MainActor (Result<Data, Error>) -> Void
     ) {
@@ -28,143 +25,216 @@ final class VoiceCapture {
         let id = UUID()
         detectionDelay = nil
         let preference = UserDefaults.standard.integer(forKey: "speech.pause")
-        silenceLimit = preference == -1 ? 0.48 : preference == 1 ? 1.10 : 0.68
+        let silenceLimit = preference == -1 ? 0.48 : preference == 1 ? 1.10 : 0.68
         turn = id
-        levelHandler = onLevel
         completion = onEnd
-        activity = VoiceActivity()
         awaitingPermission = true
+        onStep("Freigabe prüfen")
         startup = Task { @MainActor [weak self] in
             guard self?.turn == id else { return }
-            let allowed = await AVAudioApplication.requestRecordPermission()
-            guard let self, self.turn == id, !Task.isCancelled else { return }
-            guard allowed else {
-                self.complete(.failure(CaptureError.permission))
+            let allowed: Bool
+            do { allowed = try await MicrophonePermission.request() }
+            catch {
+                if self?.turn == id { self?.complete(.failure(CaptureError.permissionTimeout)) }
                 return
             }
-            // Permission dialogs can make the Watch scene inactive. Never open
-            // the recorder until the same screen is actually in front again.
+            guard let self, self.turn == id, !Task.isCancelled else { return }
+            guard allowed else { self.complete(.failure(CaptureError.permission)); return }
             guard await WatchTurnAudio.waitForForeground(canRecord), self.turn == id else {
                 if self.turn == id { self.complete(.failure(CaptureError.notReady)) }
                 return
             }
             self.awaitingPermission = false
-            await self.begin(id, canRecord: canRecord)
+            onStep("Tonweg öffnen")
+            do {
+                try await self.audio.begin(.record) { [weak self] _ in
+                    guard let self, self.turn == id else { return }
+                    self.complete(.failure(CaptureError.interrupted))
+                }
+                guard self.turn == id, !Task.isCancelled else { return }
+                guard canRecord() else { self.complete(.failure(CaptureError.notReady)); return }
+                onStep("Mikrofon starten")
+                let request = DeviceStartup<Void>()
+                let recorder = SentenceRecorder(id: id, silenceLimit: silenceLimit) { [weak self] event in
+                    guard let self, self.turn == id else { return }
+                    switch event {
+                    case .level(let value): onLevel(value)
+                    case .finished(let result, let delay):
+                        self.detectionDelay = delay
+                        self.complete(result)
+                    }
+                }
+                self.input = recorder
+                self.opening = request
+                try await request.run(timeout: .seconds(4)) { done in
+                    try recorder.start(request)
+                    done(.success(()))
+                }
+                guard self.turn == id, !Task.isCancelled else { return }
+                guard canRecord() else { self.complete(.failure(CaptureError.notReady)); return }
+                self.startup = nil
+                onLevel(0)
+                DeviceLane.queue.async { recorder.observe() }
+                self.deadline = Task { @MainActor [weak self] in
+                    do { try await Task.sleep(for: .seconds(16)) } catch { return }
+                    guard let self, self.turn == id else { return }
+                    self.complete(.failure(CaptureError.stalled))
+                }
+            } catch {
+                guard self.turn == id, !Task.isCancelled else { return }
+                if error is StartupTimeout {
+                    self.complete(.failure(self.input == nil ? CaptureError.routeTimeout : CaptureError.startTimeout))
+                } else {
+                    self.complete(.failure(error as? CaptureError ?? .unavailable))
+                }
+            }
         }
     }
 
     func finish() {
-        guard turn != nil else { return }
-        guard let recorder else {
-            complete(.failure(CaptureError.notReady))
-            return
-        }
-        // stop() closes the container. Keep all audio from the very first frame.
-        recorder.delegate = nil
-        recorder.stop()
-        readRecording()
+        guard let input else { return }
+        DeviceLane.queue.async { input.finish() }
     }
 
     func cancel() {
         turn = nil
         startup?.cancel()
         startup = nil
+        opening?.cancel()
+        opening = nil
+        deadline?.cancel()
+        deadline = nil
         awaitingPermission = false
         completion = nil
-        levelHandler = nil
-        metering?.cancel()
-        metering = nil
-        recorder?.delegate = nil
-        if recorder?.isRecording == true { recorder?.stop() }
-        recorder = nil
-        delegate = nil
-        if let file { try? FileManager.default.removeItem(at: file) }
-        file = nil
+        if let input { DeviceLane.queue.async { input.close() } }
+        input = nil
         audio.end()
-    }
-
-    private func begin(_ id: UUID, canRecord: @MainActor () -> Bool) async {
-        do {
-            try await audio.begin(.record) { [weak self] _ in
-                guard let self, self.turn == id else { return }
-                self.complete(.failure(CaptureError.interrupted))
-            }
-            guard turn == id, !Task.isCancelled else { return }
-            guard canRecord() else { complete(.failure(CaptureError.notReady)); return }
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent(id.uuidString).appendingPathExtension("m4a")
-            file = url
-            let recorder = try AVAudioRecorder(url: url, settings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 16_000.0,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: 24_000
-            ])
-            self.recorder = recorder
-            let events = RecordingEvents { [weak self] success in
-                guard let self, self.turn == id else { return }
-                if success {
-                    self.readRecording()
-                } else {
-                    self.complete(.failure(CaptureError.encoding))
-                }
-            }
-            delegate = events
-            recorder.delegate = events
-            recorder.isMeteringEnabled = true
-            guard recorder.record(forDuration: 13), recorder.isRecording else {
-                complete(.failure(CaptureError.unavailable))
-                return
-            }
-            metering = Task { @MainActor [weak self] in
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
-                    guard let self, self.turn == id else { return }
-                    self.sample()
-                }
-            }
-            levelHandler?(0)
-        } catch {
-            if turn == id { complete(.failure(CaptureError.unavailable)) }
-        }
-    }
-
-    private func sample() {
-        guard let recorder, recorder.isRecording else { return }
-        recorder.updateMeters()
-        let power = Double(recorder.averagePower(forChannel: 0))
-        let time = recorder.currentTime
-        activity.observe(power, at: time)
-        if activity.heardSpeech && time - activity.lastVoice >= silenceLimit {
-            detectionDelay = Int(((time - activity.lastVoice) * 1_000).rounded())
-            finish()
-        } else if !activity.heardSpeech && time >= 5.5 {
-            complete(.failure(CaptureError.silence))
-        } else {
-            levelHandler?(min(1, max(0, (power + 55) / 45)))
-        }
-    }
-
-    private func readRecording() {
-        guard activity.heardSpeech else {
-            complete(.failure(CaptureError.silence))
-            return
-        }
-        guard let file, let bytes = try? Data(contentsOf: file), !bytes.isEmpty else {
-            complete(.failure(CaptureError.encoding))
-            return
-        }
-        guard bytes.count <= 52_000 else {
-            complete(.failure(CaptureError.tooLarge))
-            return
-        }
-        complete(.success(bytes))
     }
 
     private func complete(_ result: Result<Data, Error>) {
         let handler = completion
         cancel()
         handler?(result)
+    }
+}
+
+/// One instance per sentence. The recorder, file and timer are confined to
+/// DeviceLane.queue. Only a value or a completed result crosses to the UI.
+private final class SentenceRecorder: NSObject, AVAudioRecorderDelegate, @unchecked Sendable {
+    enum Event: Sendable {
+        case level(Double)
+        case finished(Result<Data, Error>, Int?)
+    }
+
+    private let id: UUID
+    private let silenceLimit: Double
+    private let notify: @MainActor @Sendable (Event) -> Void
+    private var recorder: AVAudioRecorder?
+    private var file: URL?
+    private var timer: DispatchSourceTimer?
+    private var activity = VoiceActivity()
+    private var closed = false
+
+    init(id: UUID, silenceLimit: Double, notify: @escaping @MainActor @Sendable (Event) -> Void) {
+        self.id = id
+        self.silenceLimit = silenceLimit
+        self.notify = notify
+    }
+
+    func start(_ request: DeviceStartup<Void>) throws {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !closed, !request.cancelled else { throw CancellationError() }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(id.uuidString).appendingPathExtension("m4a")
+        file = url
+        let recorder = try AVAudioRecorder(url: url, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 16_000.0,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 24_000
+        ])
+        self.recorder = recorder
+        recorder.delegate = self
+        recorder.isMeteringEnabled = true
+        guard !request.cancelled else { close(); throw CancellationError() }
+        guard recorder.record(forDuration: 13), recorder.isRecording else {
+            close()
+            throw CaptureError.unavailable
+        }
+        if request.cancelled { close(); throw CancellationError() }
+    }
+
+    func observe() {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !closed, timer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: DeviceLane.queue)
+        self.timer = timer
+        timer.schedule(deadline: .now() + .milliseconds(40), repeating: .milliseconds(40))
+        timer.setEventHandler { [weak self] in self?.sample() }
+        timer.resume()
+    }
+
+    private func sample() {
+        guard !closed, let recorder else { return }
+        guard recorder.isRecording else { finish(); return }
+        recorder.updateMeters()
+        let power = Double(recorder.averagePower(forChannel: 0))
+        let time = recorder.currentTime
+        guard time.isFinite, power.isFinite else { return }
+        activity.observe(power, at: time)
+        if activity.heardSpeech && time - activity.lastVoice >= silenceLimit {
+            finish(delay: Int(((time - activity.lastVoice) * 1_000).rounded()))
+        } else if !activity.heardSpeech && time >= 5.5 {
+            deliver(.failure(CaptureError.silence))
+        } else {
+            let value = min(1, max(0, (power + 55) / 45))
+            Task { @MainActor [notify] in notify(.level(value)) }
+        }
+    }
+
+    func finish(delay: Int? = nil) {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !closed, let recorder else { return }
+        recorder.delegate = nil
+        recorder.stop()
+        self.recorder = nil
+        guard activity.heardSpeech else { deliver(.failure(CaptureError.silence)); return }
+        guard let file, let bytes = try? Data(contentsOf: file), !bytes.isEmpty else {
+            deliver(.failure(CaptureError.encoding))
+            return
+        }
+        guard bytes.count <= 52_000 else { deliver(.failure(CaptureError.tooLarge)); return }
+        deliver(.success(bytes), delay: delay)
+    }
+
+    private func deliver(_ result: Result<Data, Error>, delay: Int? = nil) {
+        guard !closed else { return }
+        close()
+        Task { @MainActor [notify] in notify(.finished(result, delay)) }
+    }
+
+    func close() {
+        dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
+        guard !closed else { return }
+        closed = true
+        timer?.cancel()
+        timer = nil
+        recorder?.delegate = nil
+        recorder?.stop()
+        recorder = nil
+        if let file { try? FileManager.default.removeItem(at: file) }
+        file = nil
+    }
+
+    func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        DeviceLane.queue.async { [weak self] in
+            if flag { self?.finish() }
+            else { self?.deliver(.failure(CaptureError.encoding)) }
+        }
+    }
+
+    func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+        DeviceLane.queue.async { [weak self] in self?.deliver(.failure(CaptureError.encoding)) }
     }
 }
 
@@ -189,33 +259,16 @@ private struct VoiceActivity {
     }
 }
 
-@MainActor
-private final class RecordingEvents: NSObject, AVAudioRecorderDelegate {
-    private let done: @MainActor (Bool) -> Void
-
-    init(_ done: @escaping @MainActor (Bool) -> Void) {
-        self.done = done
-        super.init()
-    }
-
-    nonisolated func audioRecorderDidFinishRecording(
-        _ recorder: AVAudioRecorder, successfully flag: Bool
-    ) {
-        Task { @MainActor [weak self] in self?.done(flag) }
-    }
-
-    nonisolated func audioRecorderEncodeErrorDidOccur(
-        _ recorder: AVAudioRecorder, error: Error?
-    ) {
-        Task { @MainActor [weak self] in self?.done(false) }
-    }
-}
-
 private enum CaptureError: LocalizedError {
+    case permissionTimeout, routeTimeout, startTimeout, stalled
     case permission, notReady, unavailable, interrupted, silence, encoding, tooLarge
 
     var errorDescription: String? {
         switch self {
+        case .permissionTimeout: "Freigabe ausstehend. Prüfe den Mikrofonzugriff für Lumi."
+        case .routeTimeout: "Tonweg nicht bereit. Beende andere Gespräche und versuche es erneut."
+        case .startTimeout: "Mikrofonstart zu langsam. Bitte versuche es erneut."
+        case .stalled: "Aufnahme angehalten. Bitte sprich noch einmal."
         case .permission: "Bitte erlaube Lumi den Mikrofonzugriff in den Einstellungen."
         case .notReady: "Das Mikrofon war noch nicht bereit. Bitte versuche es erneut."
         case .unavailable: "Das Mikrofon ist gerade nicht verfügbar."
@@ -224,114 +277,5 @@ private enum CaptureError: LocalizedError {
         case .encoding: "Die Aufnahme konnte nicht gespeichert werden."
         case .tooLarge: "Die Aufnahme ist zu groß. Bitte fasse dich etwas kürzer."
         }
-    }
-}
-
-/// Shared interruption policy. Only the live engine keeps a dual I/O session.
-@MainActor
-final class WatchTurnAudio {
-    enum Stop: Sendable {
-        case interrupted, routeLost, services
-        var message: String {
-            switch self {
-            case .interrupted: "watchOS hat das Mikrofon unterbrochen. Beende einen aktiven Anruf und versuche es erneut."
-            case .routeLost: "Das Audiogerät wurde getrennt. Prüfe die Verbindung und starte erneut."
-            case .services: "watchOS hat die Audiodienste neu gestartet. Starte Live erneut."
-            }
-        }
-    }
-
-    private var generation = UUID()
-    private var observers: [NSObjectProtocol] = []
-    // The session belongs to the whole process. Serialise asynchronous
-    // activation so a late callback cannot deactivate the next conversation.
-    private static var pending: (token: UUID, job: Task<Void, Error>)?
-    private static var owner: UUID?
-
-    static func waitForForeground(_ visible: @MainActor () -> Bool) async -> Bool {
-        for _ in 0..<50 {
-            guard !Task.isCancelled else { return false }
-            if visible() { return true }
-            do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
-        }
-        return !Task.isCancelled && visible()
-    }
-
-    private static func deactivate(_ token: UUID) {
-        guard owner == token else { return }
-        owner = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    func begin(
-        _ category: AVAudioSession.Category,
-        mode: AVAudioSession.Mode = .default,
-        options: AVAudioSession.CategoryOptions = [],
-        interrupted: @escaping @MainActor @Sendable (Stop) -> Void
-    ) async throws {
-        try Task.checkCancellation()
-        end()
-        let attempt = generation
-        let prior = Self.pending?.job
-        let job = Task { @MainActor in
-            if let prior { _ = await prior.result }
-            try Task.checkCancellation()
-            guard Self.pending?.token == attempt else { throw CancellationError() }
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(category, mode: mode, options: options)
-            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                session.activate(options: []) { @Sendable success, error in
-                    if success { done.resume() }
-                    else { done.resume(throwing: error ?? CaptureError.unavailable) }
-                }
-            }
-            Self.owner = attempt
-            guard !Task.isCancelled, Self.pending?.token == attempt else {
-                Self.deactivate(attempt)
-                throw CancellationError()
-            }
-        }
-        Self.pending = (attempt, job)
-        defer { if Self.pending?.token == attempt { Self.pending = nil } }
-        try await job.value
-        guard !Task.isCancelled, attempt == generation, Self.owner == attempt else {
-            Self.deactivate(attempt)
-            throw CancellationError()
-        }
-        for name in [
-            AVAudioSession.interruptionNotification,
-            AVAudioSession.routeChangeNotification,
-            AVAudioSession.mediaServicesWereLostNotification,
-            AVAudioSession.mediaServicesWereResetNotification
-        ] {
-            let token = NotificationCenter.default.addObserver(
-                forName: name, object: nil, queue: nil
-            ) { @Sendable [weak self] note in
-                let reason: Stop
-                if note.name == AVAudioSession.interruptionNotification {
-                    guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                        == AVAudioSession.InterruptionType.began.rawValue else { return }
-                    reason = .interrupted
-                } else if note.name == AVAudioSession.routeChangeNotification {
-                    guard note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-                        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-                    reason = .routeLost
-                } else { reason = .services }
-                Task { @MainActor in
-                    guard self?.generation == attempt else { return }
-                    interrupted(reason)
-                }
-            }
-            observers.append(token)
-        }
-    }
-
-    func end() {
-        let attempt = generation
-        generation = UUID()
-        for observer in observers { NotificationCenter.default.removeObserver(observer) }
-        observers.removeAll()
-        if Self.pending?.token == attempt { Self.pending?.job.cancel() }
-        Self.deactivate(attempt)
     }
 }

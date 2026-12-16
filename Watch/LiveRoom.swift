@@ -55,12 +55,12 @@ struct LiveRoom: View {
                             Disc(icon: "keyboard", label: "Text eingeben", id: "type", action: compose)
                         }
                         TurnButton(talk: talk) {
-                            talk.relay.update()
+                            if microphoneAccepted { talk.record(); return }
+                            talk.relay.update(syncInstaller: false)
                             if talk.recordingProblem != nil {
                                 talk.stop()
                                 speechHelp = true
-                            } else if microphoneAccepted { talk.record() }
-                            else {
+                            } else {
                                 talk.stop()
                                 notice = true
                             }
@@ -187,8 +187,11 @@ private struct LiveCaption: View {
             }
         } else if talk.phase == .thinking || talk.phase == .transcribing || talk.phase == .starting {
             HStack(spacing: 5) {
-                ProgressView().controlSize(.small).tint(Color.lagoon)
-                Text(talk.status).font(.footnote.weight(.medium))
+                ProgressView().controlSize(.mini).tint(Color.lagoon).frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+                Text(talk.phase == .starting ? talk.startStep : talk.status)
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.78)
             }
             .accessibilityElement(children: .combine)
         } else if let language = talk.language {

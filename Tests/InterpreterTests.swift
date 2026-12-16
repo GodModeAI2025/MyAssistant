@@ -115,6 +115,20 @@ struct InterpreterTests {
         #expect(LivePhrasing.endsInterpretation("Lumi stop."))
     }
 
+    @Test func localLiveCanSkipTheEchoFilter() {
+        var filtered = LiveInputMode(route: .local, preferEcho: true)
+        #expect(filtered.useEcho)
+        #expect(filtered.retryWithoutEcho() == true)
+        #expect(!filtered.useEcho)
+        #expect(filtered.retryWithoutEcho() == false)
+        var simple = LiveInputMode(route: .local, preferEcho: false)
+        #expect(!simple.useEcho)
+        #expect(simple.retryWithoutEcho() == false)
+        var remote = LiveInputMode(route: .openAI, preferEcho: false)
+        #expect(remote.useEcho)
+        #expect(remote.retryWithoutEcho() == false)
+    }
+
     @Test func dimmingIsNotDismissal() {
         #expect(LiveVisibility.resolve(active: true, dimmed: false, background: false) == .awake)
         #expect(LiveVisibility.resolve(active: true, dimmed: true, background: false) == .lowered)

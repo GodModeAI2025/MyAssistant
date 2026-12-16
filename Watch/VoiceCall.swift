@@ -12,9 +12,9 @@ final class VoiceCall {
     @ObservationIgnored private var sessionID: UUID?
     @ObservationIgnored private var turn: UUID?
     @ObservationIgnored private var permission: Task<Void, Never>?
-    @ObservationIgnored private var openingRetry: Task<Void, Never>?
+    private var openingRetry: Task<Void, Never>?
     private var openingSound: Task<Void, Never>?
-    @ObservationIgnored private var retriedInput = false
+    @ObservationIgnored private var inputMode = LiveInputMode(route: .local, preferEcho: true)
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var warmup: Task<Void, Never>?
@@ -64,10 +64,19 @@ final class VoiceCall {
 
     var active: Bool { phase != .off }
     var connecting: Bool { phase == .permission || phase == .connecting }
+    var progressText: String {
+        if awaitingInput { return "Auf Signal warten" }
+        if phase == .permission { return "Freigabe prüfen" }
+        if phase == .connecting {
+            if openingRetry != nil { return "Erneuter Start" }
+            return openingSound == nil ? "iPhone verbinden" : lastStep ?? "Mikrofon starten"
+        }
+        return muted ? "Mikrofon aus" : "Sprich einfach"
+    }
     var awaitingInput: Bool { phase == .listening && !receivingInput && !muted }
     var microphoneActive: Bool { active && !connecting && !muted && choices == nil && (echoControl || phase != .speaking) }
     func canContinue(in visibility: LiveVisibility) -> Bool {
-        visibility.permits(route, optedIn: keepListening, connected: active && !connecting)
+        visibility.permits(route, optedIn: keepListening, connected: active && !connecting && receivingInput)
     }
     var responseActive: Bool { phase == .thinking || phase == .speaking || phase == .transcribing || scene != nil }
     private var incomingLanguage: String { fromGerman ? "de-DE" : language?.localeID ?? "de-DE" }
@@ -80,7 +89,7 @@ final class VoiceCall {
         switch phase {
         case .off: return language?.shortPair ?? "Lumi Live"
         case .permission: return "Mikrofon"
-        case .connecting: return openingSound != nil || retriedInput ? "Mikrofon" : "Verbinde"
+        case .connecting: return openingSound != nil || openingRetry != nil ? "Mikrofon" : "Verbinde"
         case .listening: return muted ? "Stumm" : !receivingInput ? "Mikrofon …" : language?.shortPair ?? "Höre zu"
         case .hearing: return language?.shortPair ?? "Ganz Ohr"
         case .transcribing: return "Erkenne"
@@ -143,16 +152,16 @@ final class VoiceCall {
         return studio.audible ? nil : "Schalte für Live den Ton ein."
     }
 
-    func start(_ choice: LiveRoute, keepListening: Bool = false) {
+    func start(_ choice: LiveRoute, keepListening: Bool = false, preferEcho: Bool = true) {
         guard let studio, studio.foreground, studio.sheet == .voice, !active else { return }
         let link = studio.conversation.relay
-        link.update()
+        link.update(syncInstaller: false)
         lastStep = nil
         if let reason = reason(choice) { issue = reason; return }
         let id = UUID()
         sessionID = id
         issue = nil
-        retriedInput = false
+        inputMode = LiveInputMode(route: choice, preferEcho: preferEcho)
         receivingInput = false
         lastStep = "Mikrofonfreigabe"
         timing = nil
@@ -164,7 +173,13 @@ final class VoiceCall {
         preference = UserDefaults.standard.integer(forKey: "speech.pause")
         phase = .permission
         permission = Task { [weak self] in
-            let granted = await AVAudioApplication.requestRecordPermission()
+            guard self?.sessionID == id, !Task.isCancelled else { return }
+            let granted: Bool
+            do { granted = try await MicrophonePermission.request() }
+            catch {
+                if self?.sessionID == id { self?.end("Freigabe ausstehend. Prüfe den Mikrofonzugriff für Lumi.") }
+                return
+            }
             guard let self, self.sessionID == id, !Task.isCancelled else { return }
             if !granted { self.end("Bitte erlaube Lumi den Mikrofonzugriff in den Einstellungen."); return }
             // The grant callback can precede watchOS restoring the active scene.
@@ -265,7 +280,11 @@ final class VoiceCall {
         lastStep = "iPhone bereit"
         do {
             try await sound.start(rate: route == .local ? 16_000 : 24_000,
-                            voiceProcessing: !retriedInput) { [weak self] frame, power in
+                                  voiceProcessing: inputMode.useEcho, remote: route == .openAI, progress: { [weak self] step in
+                guard let self, self.sessionID == id else { return }
+                self.lastStep = step
+                self.lastActivity = .now
+            }) { [weak self] frame, power in
                 guard let self, self.sessionID == id else { return }
                 self.observe(frame, power: power)
             } configurationChanged: { [weak self] in
@@ -283,6 +302,14 @@ final class VoiceCall {
             openingSound = nil
         } catch {
             guard sessionID == id, !Task.isCancelled else { return }
+            if error is StartupTimeout {
+                if route == .local, inputMode.useEcho {
+                    end("Start dauert zu lange. Schalte den Echofilter aus und versuche es erneut.")
+                } else {
+                    end("Start dauert zu lange. Prüfe den Tonweg und versuche es erneut.")
+                }
+                return
+            }
             let code = (error as NSError).code
             recoverInput("Mikrofon der Watch startet nicht (AV \(code)).")
         }
@@ -292,12 +319,12 @@ final class VoiceCall {
     /// flight. A system interruption or disconnected accessory must still stop.
     private func recoverInput(_ problem: String) {
         guard let id = sessionID, active else { return }
-        guard !retriedInput, !muted, choices == nil, route == .local,
-              phase == .listening || phase == .connecting, studio?.foreground == true else {
+        guard !muted, choices == nil, route == .local,
+              phase == .listening || phase == .connecting, studio?.foreground == true,
+              inputMode.retryWithoutEcho() else {
             end(problem)
             return
         }
-        retriedInput = true
         receivingInput = false
         phase = .connecting
         lastStep = "Mikrofon ohne Echofilter"
@@ -750,8 +777,8 @@ final class VoiceCall {
             studio?.conversation.relay.receiveLive = nil
             channel?.post(.close)
             channel = nil
-            cancelTurn()
             sound.stop()
+            cancelTurn()
             let previous = model
             model = WatchModel()
             Task { await previous.release() }
@@ -777,6 +804,20 @@ final class VoiceCall {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    /// Only a pending control request. No device, session ID or microphone.
+    func showStartingPreview() {
+        guard studio?.audible == false, !active else { return }
+        phase = .connecting
+        lastStep = "Echofilter starten"
+        openingSound = Task { [weak self] in
+            do {
+                try await DeviceStartup<Void>().run(timeout: .seconds(45)) { _ in }
+            } catch is StartupTimeout {
+                if self?.phase == .connecting { self?.end("Start dauert zu lange.") }
+            } catch {}
+        }
+    }
+
     func showFailurePreview() {
         guard studio?.audible == false, !active else { return }
         lastStep = "iPhone bereit"

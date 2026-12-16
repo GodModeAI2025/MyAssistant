@@ -1,4 +1,34 @@
-# Lumi 0.3.0 · Prüfstand vom 15. Dezember 2026
+# Lumi 0.3.0 · Prüfstand vom 16. Dezember 2026
+
+## Build 13 auf dem Mac
+
+Beim Einschalten der Aufnahme fror die Uhr laut Rückmeldung ein. Ein Protokoll des Hängers von dieser Uhr lag nicht vor. Ein Mac-Test mit künstlich verzögerten Systemantworten zeigte drei Fehler im bisherigen Ablauf. Beim Einrichten und Freigeben gelang es in beiden Fällen nicht, innerhalb von 500 ms ein Ereignis auf dem Hauptthread zu bearbeiten. Nach Abbruch konnte ein neuer Start außerdem auf die ausbleibende Antwort des alten warten.
+
+[Der neue Startablauf](../Shared/DeviceStartup.swift) hält die Bedienung von der Gerätearbeit getrennt. Eine Freigabe darf bis zu 45 Sekunden dauern, das Öffnen des Tonwegs bis zu fünf Sekunden und der Start des Mikrofons bis zu vier Sekunden. Die Fristen gelten einzeln. Eine verspätete Rückmeldung darf keinen abgebrochenen Versuch starten oder eine neuere Sitzung beenden. Ein bereits blockierter Systemaufruf kann im Hintergrund weiterlaufen. Auch ein weiterer Start kann dann seine Frist erreichen.
+
+<img src="Simulator/live-start-46-13.png" width="188" alt="Start mit sichtbarer Auflegetaste"> <img src="Simulator/live-timeout-46-13.png" width="188" alt="Nach Ablauf der Wartezeit zeigt Lumi den letzten Schritt und die Alternative Satzweise sprechen"> <img src="Simulator/satz-start-46-13.png" width="188" alt="Während des Starts für Ein Satz ist die Taste zum Abbrechen sichtbar">
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| [Start und Abbruch der Watch-Sitzung](../Tools/CheckWatchStart.swift) | 11 Prüfungen bestanden, darunter alle drei zuvor fehlgeschlagenen Fälle. Der Mac führt den Sitzungscontroller mit simulierten Steuersignalen aus. Das Prüfprogramm bindet kein Audioframework ein. |
+| Swift Testing | 104 Tests in 17 Testsuiten bestanden. Die Audiosuite war ausgeschlossen. Die [neuen Tests](../Tests/DeviceStartupTests.swift) prüfen unter anderem Abbruch, ausbleibende Rückmeldung und den Ablauf der Frist, während ein Start noch in der Warteschlange steht. |
+| [Watch-Oberfläche](LIVE.md#wenn-der-mikrofonstart-stockt) | In den Debug-Simulatoren für 40 und 46 mm waren „Echofilter starten“ und „Mikrofon starten“ vollständig lesbar. Die rote Taste beendete Live, die orange Taste brach den Einzelstart ab. Beide Größen zeigten den Schalter für den Echofilter. Auf 46 mm kehrte der Test nach einer künstlichen Wartezeit von 45 Sekunden ohne Eingriff zur Fehleranzeige zurück. Die Bilder zeigen diesen Testaufbau. |
+| iPhone und Verbindungslogik | Auf dem iPhone 18 Pro Max meldete die erste Abfrage beim Start kurz eine nicht reagierende App. Derselbe Prozess ließ sich direkt danach über „Lumi Live“ bis vor „Gespräch starten“ bedienen. Die Watch-Verbindung blieb aus. 16 separate Prüfungen des Nachrichtenweges mit simulierten Antworten bestanden. |
+| Xcode und Archiv | Beide Simulatorziele ließen sich über Xcode MCP bauen. Im signierten Archiv 0.3.0 (13) liegen die iPhone-App für arm64 und die Watch-App samt Widget jeweils für arm64 und arm64_32. Die Watch-App hatte vor dem Ausdünnen 65.476.099 Byte. Geprüft sind Signaturen, Freigabetexte, Datenschutzangaben, das gebündelte iPhone-Modell, alle Bildfolgen und der Ausschluss der Debug-Steuerung. |
+| Dienst und Webseite | Zehn Tests mit simulierten Diensten bestanden. Die Prüfung umfasst beide Figuren, drei Beispieldialoge, 157 WebP-Dateien und die lokalen Verweise. |
+
+**Ohne Mikrofon und Ton reproduzieren.** Im Projektverzeichnis auf dem Mac ausführen.
+
+```sh
+swift test --skip AudioTests
+mkdir -p .build
+swiftc -parse-as-library -swift-version 6 -O Shared/DeviceStartup.swift Watch/WatchTurnAudio.swift Tools/CheckWatchStart.swift -o .build/CheckWatchStart
+.build/CheckWatchStart
+```
+
+Für die Warteanzeigen im Watch-Simulator im Debug-Schema `LUMI_SILENT=1` und `LUMI_EXAMPLE=startingLayout` oder `LUMI_EXAMPLE=sentenceLayout` setzen. Diese Ansichten starten keine Gerätefunktionen. Der erste Fall wartet absichtlich länger als der echte Mikrofonstart, damit sich auch das Auflegen prüfen lässt.
+
+**Auf den echten Geräten offen** bleiben der konkrete Hänger, die Systemdialoge, der erste Mikrofoneingang, Erkennung, Wiedergabe und Latenz. Mikrofon und Ton blieben aus. Es wurden keine Freigaben erteilt und keine KI-Dienste aufgerufen.
 
 ## Build 12 auf dem Mac
 

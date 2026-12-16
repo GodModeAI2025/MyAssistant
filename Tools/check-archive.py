@@ -147,6 +147,7 @@ for bundle, source in [(phone, 'Phone'), (watch, 'Watch')]:
         require(all(item.get('NSPrivacyCollectedDataTypeTracking') is False for item in disclosures),
                 'unexpected tracking use')
 require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary
-        and b'failureLayout' not in watch_binary,
+        and b'failureLayout' not in watch_binary and b'startingLayout' not in watch_binary
+        and b'sentenceLayout' not in watch_binary,
         'debug controls in production')
 print('Archive check passed')
