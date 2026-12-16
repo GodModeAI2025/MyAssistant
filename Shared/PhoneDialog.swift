@@ -37,6 +37,12 @@ struct PhoneDialog {
         phase = .listening
     }
 
+    mutating func reopenInput(_ id: UUID) -> Bool {
+        guard session == id, phase == .listening, !muted, turn == nil else { return false }
+        phase = .starting
+        return true
+    }
+
     mutating func beginTurn(_ id: UUID) -> Bool {
         guard !muted, phase == .listening || mayInterrupt else { return false }
         pending = []

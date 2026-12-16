@@ -76,6 +76,12 @@ private struct PhoneHome: View {
                         .badge(relay.live.route == nil ? "" : "Aktiv")
                 }
                 .accessibilityIdentifier("live-setup")
+                NavigationLink {
+                    VoiceDiagnosticsView()
+                } label: {
+                    Label("Sprachdiagnose", systemImage: "list.clipboard")
+                }
+                .accessibilityIdentifier("voice-diagnostics")
                 VoiceSetupLink(relay: relay)
                 InterpreterLink(device: device, relay: relay)
                 if relay.enabled { PhoneModelSetup(relay: relay) }
@@ -86,7 +92,7 @@ private struct PhoneHome: View {
                 }
                 .disabled(!relay.enabled)
             } footer: {
-                Text("Die Watch-Verbindung brauchst du nur zum Sprechen mit der Uhr und zum Übertragen von Fragen oder Modellen. Unter „KI-Modell“ auf der Watch wählst du, welches Gerät antwortet.")
+                Text("Für Gespräche auf diesem iPhone kann die Watch-Verbindung aus bleiben.")
             }
             Section("Auf diesem iPhone") {
                 NavigationLink {
@@ -103,8 +109,6 @@ private struct PhoneHome: View {
                 }
                 .font(.subheadline)
             }
-            SpeechSettings(device: device)
-            LanguagePacks()
             Section("Optional") {
                 NavigationLink {
                     CloudSettings(liveRelay: relay)
@@ -235,7 +239,7 @@ private struct LiveSetup: View {
             } header: {
                 Text("Mit der Watch sprechen")
             } footer: {
-                Text("Auf der Uhr oben links „Lumi“ öffnen und „Lumi Live“ wählen. „Verbindung prüfen“ geht ohne Mikrofon. Schalte dann den Ton ein. „Lokal starten“ hält das Mikrofon für das Gespräch offen. Die rote Taste beendet es.")
+                Text("Öffne „Lumi Live“ auf der Watch und wähle „Lokal starten“. Wenn Lumi nicht reagiert, tippe auf die Figur, sprich und tippe erneut. Die rote Taste beendet das Gespräch.")
             }
             Section {
                 VoiceSetupLink(relay: relay)
@@ -254,7 +258,7 @@ private struct LiveSetup: View {
             }
             Section("Antworten") {
                 Text("Auf der Uhr wählst du unter „KI-Modell“ die Apple Watch mit installiertem LFM2.5 oder das iPhone. Auf dem iPhone nutzt Lumi Apple Intelligence, sofern verfügbar, sonst LFM2.5. Für „Wie geht’s dir?“ oder „Was sind fünfzehn Prozent von achtzig?“ brauchst du kein zusätzliches Modell.")
-                Text("Du kannst Lumi bei aktivem Echofilter ins Wort fallen. Tippe auf die Figur, um eine Antwort sofort abzubrechen.")
+                Text("Tippe auf die Figur, um Lumi zu unterbrechen. Mit Echofilter kannst du auch dazwischenreden.")
             }
             Section {
                 NavigationLink {

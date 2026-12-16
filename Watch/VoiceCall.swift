@@ -20,6 +20,10 @@ final class VoiceCall {
     @ObservationIgnored private var warmup: Task<Void, Never>?
     @ObservationIgnored private var model = WatchModel()
     @ObservationIgnored private var gate = LiveGate()
+    @ObservationIgnored private var trace: VoiceTrace?
+    private var trigger: LiveTrigger = .automatic
+    private var flatInput = false
+    private var showTapHint = false
     @ObservationIgnored private var gateHold = 0
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var assistant = WatchAssistant()
@@ -102,10 +106,38 @@ final class VoiceCall {
         }
         if muted { return "Mikrofon aus" }
         if phase == .thinking || phase == .transcribing { return language == nil ? "Überlege …" : "Übersetze …" }
-        if phase == .hearing { return "Höre zu" }
+        if phase == .hearing { return trigger == .manual ? "Tippen zum Senden" : "Höre zu" }
+        if phase == .listening, flatInput { return "Kein Pegel" }
+        if phase == .listening, showTapHint { return "Sprich oder tippe" }
         if phase == .speaking { return label }
         return "Sprich einfach"
     }
+    var figureAction: String? {
+        if responseActive { return "Antwort unterbrechen" }
+        guard route == .local, !muted, receivingInput, choices == nil else { return nil }
+        switch phase {
+        case .listening: return "Satz manuell starten"
+        case .hearing: return "Satz senden"
+        default: return nil
+        }
+    }
+
+    func tapFigure() {
+        guard figureAction != nil else { return }
+        if responseActive { interrupt(); return }
+        guard studio?.foreground == true, !sound.outputPlaying else { return }
+        if phase == .hearing {
+            trigger = .finish
+            trace?.mark(.submit)
+        } else {
+            // A deliberate turn starts with the next frame, without preroll.
+            gate.clear()
+            trigger = .manual
+            lastExchange = .now
+            trace?.mark(.manual)
+        }
+    }
+
     var awaitingInput: Bool { phase == .listening && !receivingInput && !muted }
     var microphoneActive: Bool { active && !connecting && !muted && choices == nil && (echoControl || phase != .speaking) }
     func canContinue(in visibility: LiveVisibility) -> Bool {
@@ -134,6 +166,7 @@ final class VoiceCall {
 
     var caption: String {
         if let scene { return scene.title }
+        if phase == .listening, flatInput { return "" }
         // Never redraw a scrolling paragraph for revisions of a partial transcript.
         return reply
     }
@@ -211,8 +244,17 @@ final class VoiceCall {
         let link = studio.conversation.relay
         link.update(syncInstaller: false)
         lastStep = nil
-        if let reason = reason(choice) { issue = reason; return }
         let id = UUID()
+        let mode: VoiceTrace.Mode = choice == .openAI ? .cloud : language == nil ? .live : .translation
+        var attempt = VoiceTrace(id: id, device: .watch, mode: mode)
+        if let reason = reason(choice) {
+            issue = reason
+            attempt.mark(.blocked)
+            link.publishDiagnosis(attempt)
+            return
+        }
+        attempt.mark(.permission)
+        trace = attempt
         sessionID = id
         issue = nil
         inputMode = LiveInputMode(route: choice, preferEcho: preferEcho)
@@ -239,7 +281,7 @@ final class VoiceCall {
                 return
             }
             guard let self, self.sessionID == id, !Task.isCancelled else { return }
-            if !granted { self.end("Bitte erlaube Lumi den Mikrofonzugriff in den Einstellungen."); return }
+            if !granted { self.end("Bitte erlaube Lumi den Mikrofonzugriff in den Einstellungen.", step: .denied); return }
             // The grant callback can precede watchOS restoring the active scene.
             // Wait only inside this permission request, never record while inactive.
             let visible = await WatchTurnAudio.waitForForeground {
@@ -257,6 +299,7 @@ final class VoiceCall {
     private func connect(_ id: UUID) {
         guard let studio, studio.audible else { end(); return }
         phase = .connecting
+        trace?.mark(.connecting)
         started = .now
         lastActivity = .now
         lastStep = "Verbindung zum iPhone"
@@ -264,7 +307,9 @@ final class VoiceCall {
             guard let self, self.sessionID == id, self.route == .local else { return }
             self.handle(packet)
         }) { [weak self] reason in
-            if self?.sessionID == id { self?.end(reason) }
+            if let self, self.sessionID == id {
+                self.end(reason, step: .connectionLost, code: self.channel?.errorCode)
+            }
         }
         channel = transport
         studio.conversation.relay.receiveLive = { [weak self] packet in
@@ -291,7 +336,7 @@ final class VoiceCall {
         guard let studio, canContinue(in: studio.visibility), studio.audible, studio.sheet == .voice else { end(); return }
         let link = studio.conversation.relay
         guard channel?.healthy == true, link.availability.maySend, route == .local || link.openAIEnabled else {
-            end("Die Verbindung wurde beendet. Öffne Lumi auf dem iPhone.")
+            end("Die Verbindung wurde beendet. Öffne Lumi auf dem iPhone.", step: .connectionLost)
             return
         }
         if ProcessInfo.processInfo.thermalState == .critical {
@@ -305,23 +350,39 @@ final class VoiceCall {
         let expired = startingInput ? idle > .seconds(6) : elapsed > .seconds(route == .local ? 9 : 22)
         if connecting && openingRetry == nil && expired {
             end(openingSound == nil ? "Keine Verbindung. Öffne Lumi auf dem iPhone und starte erneut."
-                : "Das Watch-Mikrofon ist noch nicht bereit. Prüfe den Tonweg und versuche es erneut.")
+                : "Das Watch-Mikrofon ist noch nicht bereit. Prüfe den Tonweg und versuche es erneut.", step: .timeout)
             return
         }
         if !connecting && lastInput.duration(to: .now) > .seconds(4) && !muted && choices == nil {
+            trace?.mark(.noInput)
             recoverInput("Das Mikrofon liefert kein Signal.")
             return
         }
+        if phase == .listening, receivingInput, !muted, trigger == .automatic, let signal = trace?.signal {
+            showTapHint = route == .local && lastExchange.duration(to: .now) >= .seconds(3)
+            if signal.flat && !flatInput {
+                trace?.mark(.flat)
+                if signal.flatFromStart, route == .local, echoControl, inputMode.useEcho, studio.foreground {
+                    recoverInput("Das Mikrofon liefert keinen Pegel.")
+                    return
+                }
+                flatInput = true
+            }
+        }
         if phase == .listening || phase == .choosingLanguage {
             if lastExchange.duration(to: .now) >= route.silenceLimit(longer: keepListening) {
+                trace?.mark(.idle)
                 finish(keepListening ? "Zwei Minuten Pause. Mikrofon aus." : "30 Sekunden Pause. Mikrofon aus.")
                 return
             }
         } else if (phase == .transcribing && idle > .seconds(language == nil ? 12 : 18)) || idle > .seconds(60) {
-            end("Die Antwort dauert zu lange. Bitte starte erneut.")
+            end("Die Antwort dauert zu lange. Bitte starte erneut.", step: .timeout)
             return
         }
-        if heartbeat { channel?.post(.ping) }
+        if heartbeat {
+            let data = trace?.snapshot()
+            channel?.post(.ping, diagnostics: data.flatMap { try? Wire.pack($0) })
+        }
     }
 
     private func beginSound() {
@@ -336,6 +397,7 @@ final class VoiceCall {
 
     private func activateSound(_ id: UUID) async {
         lastStep = "iPhone bereit"
+        trace?.mark(inputMode.useEcho ? .echo : .plain)
         do {
             try await sound.start(rate: route == .local ? 16_000 : 24_000,
                                   voiceProcessing: inputMode.useEcho, remote: route == .openAI, progress: { [weak self] step in
@@ -347,13 +409,15 @@ final class VoiceCall {
                 self.observe(frame, power: power)
             } configurationChanged: { [weak self] in
                 if self?.sessionID == id {
+                    self?.trace?.mark(.routeChange)
                     self?.recoverInput("Der Tonweg hat gewechselt.")
                 }
             } onFailure: { [weak self] error in
-                if self?.sessionID == id { self?.end(error) }
+                if self?.sessionID == id { self?.end(error, step: .captureError) }
             }
             guard sessionID == id, !Task.isCancelled else { return }
             echoControl = sound.hasEchoControl
+            trace?.input = sound.inputInfo
             lastInput = .now
             lastStep = "Warte auf Mikrofon"
             listen()
@@ -361,6 +425,7 @@ final class VoiceCall {
         } catch {
             guard sessionID == id, !Task.isCancelled else { return }
             if error is StartupTimeout {
+                trace?.mark(.timeout)
                 if route == .local, inputMode.useEcho {
                     end("Start dauert zu lange. Schalte den Echofilter aus und versuche es erneut.")
                 } else {
@@ -369,6 +434,7 @@ final class VoiceCall {
                 return
             }
             let code = (error as NSError).code
+            trace?.mark(.captureError, code: code)
             recoverInput("Mikrofon der Watch startet nicht (AV \(code)).")
         }
     }
@@ -383,6 +449,10 @@ final class VoiceCall {
             end(problem)
             return
         }
+        trace?.mark(.retry)
+        trace?.signal = VoiceSignal()
+        flatInput = false
+        trigger = .automatic
         receivingInput = false
         phase = .connecting
         lastStep = "Mikrofon ohne Echofilter"
@@ -429,6 +499,9 @@ final class VoiceCall {
         if renew { lastExchange = .now }
         lastActivity = .now
         phase = .listening
+        trace?.mark(.listening)
+        trigger = .automatic
+        showTapHint = false
         if receivingInput { lastStep = "Watch-Mikrofon aktiv" }
         animate(muted ? .idle : .listen)
         level = 0
@@ -438,6 +511,7 @@ final class VoiceCall {
         lastInput = .now
         guard !muted, !connecting, active, choices == nil else { return }
         if !receivingInput {
+            trace?.mark(.input)
             receivingInput = true
             lastStep = "Watch-Mikrofon aktiv"
         }
@@ -448,6 +522,13 @@ final class VoiceCall {
             return
         }
         if gateHold > 0 { gateHold -= 1; return }
+        if phase == .listening || phase == .hearing {
+            trace?.signal.observe(power: power, threshold: route == .local ? gate.threshold : nil)
+            if flatInput && power > -100 {
+                flatInput = false
+                trace?.mark(.input)
+            }
+        }
         if (phase == .hearing || phase == .listening) && studio?.foreground == true {
             let next = min(1, max(0, (power + 54) / 44))
             if abs(next - level) > 0.035 { level = level * 0.42 + next * 0.58 }
@@ -456,13 +537,15 @@ final class VoiceCall {
             guard let id = sessionID else { return }
             buffer.append(frame)
             if buffer.count >= frame.count * 3 {
+                trace?.packets += 1
                 channel?.post(.input, turn: id, text: "de-DE", payload: buffer)
                 buffer = Data()
             }
             return
         }
-        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause)
+        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause, trigger: trigger)
         if event.starts {
+            trace?.mark(.onset)
             cancelTurn()
             let id = UUID()
             turn = id
@@ -479,15 +562,19 @@ final class VoiceCall {
         }
         guard let turn else { return }
         if event.cutShort {
+            trace?.mark(.discarded)
             channel?.post(.discard, turn: turn)
             end("Bitte sprich in kürzeren Abschnitten. Der letzte Satz wurde verworfen.")
             return
         }
         if let packet = event.send {
+            trace?.packets += 1
             channel?.post(.input, turn: turn, text: streamLocale, payload: packet)
             lastActivity = .now
         }
         if event.ends, active {
+            trigger = .automatic
+            trace?.mark(.commit)
             timing = TurnTiming(spoken: true)
             timing?.detectionDelay = event.trailing
             phase = .transcribing
@@ -499,16 +586,21 @@ final class VoiceCall {
 
     private func handle(_ packet: LivePacket) {
         switch packet.event {
-        case .ready: beginSound()
-        case .problem: end(packet.text)
+        case .ready:
+            trace?.mark(.ready)
+            beginSound()
+        case .problem: end(packet.text, step: phase == .connecting ? .blocked : .recognitionError)
         case .partial where language == nil && packet.turn == turn && phase == .hearing:
+            trace?.mark(.partial)
             pause = LivePhrasing.pauseMilliseconds(packet.text, preference: preference)
         case .empty where packet.turn == turn:
+            trace?.mark(.empty)
             gate.clear()
             cancelTurn()
             reply = "Nichts erkannt. Bitte noch einmal."
             listen(renew: false)
         case .interpreted where interpreter == .automatic && packet.turn == turn && phase == .transcribing:
+            trace?.mark(.recognized)
             guard let language, let pair = packet.pair, pair.otherLocale == language.localeID else {
                 end("Das Sprachpaar stimmt nicht überein. Starte Live erneut.")
                 return
@@ -530,6 +622,7 @@ final class VoiceCall {
                 animate(.idle)
             }
         case .recognized where packet.turn == turn && phase == .transcribing:
+            trace?.mark(.recognized)
             guard let id = turn else { return }
             if language != nil {
                 guard interpreter == .german || interpreter == .other else { return }
@@ -541,6 +634,7 @@ final class VoiceCall {
             lastActivity = .now
             respond(to: inputText, id: id)
         case .onset:
+            trace?.mark(.onset)
             // Server VAD has already cancelled generation. The watch knows
             // how much of the item was played and can trim the rest.
             if let interrupted = packet.turn, interruptedTurn != interrupted {
@@ -620,6 +714,7 @@ final class VoiceCall {
         guard let studio, let channel, channel.healthy else { end("Verbindung unterbrochen."); return }
         let link = studio.conversation.relay
         phase = .thinking
+        trace?.mark(.thinking)
         lastStep = "Satz erkannt · Antwort"
         let request: RelayRequest
         if let language {
@@ -754,6 +849,7 @@ final class VoiceCall {
             lastOutput = (timing, source + voice)
         }
         phase = .speaking
+        trace?.mark(.speaking)
         lastStep = "Antwort auf der Watch"
         level = 0
         animate(.speak)
@@ -761,6 +857,7 @@ final class VoiceCall {
 
     private func didFinishSpeaking() {
         guard active else { return }
+        if phase == .speaking { trace?.mark(.played) }
         if !pendingHistory.isEmpty {
             history = Array((history + pendingHistory).suffix(devices == .watch ? 4 : 8))
             pendingHistory = []
@@ -776,6 +873,10 @@ final class VoiceCall {
         guard active, !connecting, choices == nil else { return }
         lastExchange = .now
         muted.toggle()
+        trigger = .automatic
+        flatInput = false
+        showTapHint = false
+        trace?.mark(muted ? .muted : .resumed)
         receivingInput = false
         lastStep = muted ? "Stumm" : "Warte auf Mikrofon"
         sound.muteInput(muted)
@@ -799,6 +900,7 @@ final class VoiceCall {
 
     func interrupt() {
         guard active, responseActive else { return }
+        trace?.mark(.interrupt)
         if route == .openAI {
             remoteInput.discard()
             if let turn {
@@ -839,11 +941,11 @@ final class VoiceCall {
     }
 
     func finish(_ message: String) {
-        end(message)
+        end(message, step: .ended)
         lastStep = nil
     }
 
-    func end(_ message: String? = nil) {
+    func end(_ message: String? = nil, step: VoiceStep? = nil, code: Int? = nil) {
         let hadSession = sessionID != nil
         sessionID = nil
         selectedStyle = nil
@@ -859,7 +961,13 @@ final class VoiceCall {
         timer = nil
         if hadSession {
             studio?.conversation.relay.receiveLive = nil
-            channel?.post(.close)
+            if let step { trace?.mark(step, code: code) }
+            else if message != nil { trace?.mark(.failure) }
+            trace?.mark(.ended)
+            let final = trace
+            trace = nil
+            channel?.post(.close, diagnostics: final.flatMap { try? Wire.pack($0) })
+            if let final { studio?.conversation.relay.publishDiagnosis(final) }
             channel = nil
             sound.stop()
             cancelTurn()
@@ -867,6 +975,9 @@ final class VoiceCall {
             model = WatchModel()
             Task { await previous.release() }
         }
+        trigger = .automatic
+        flatInput = false
+        showTapHint = false
         choices = nil
         keepListening = false
         gate = LiveGate()
@@ -900,6 +1011,15 @@ final class VoiceCall {
                 if self?.phase == .connecting { self?.end("Start dauert zu lange.") }
             } catch {}
         }
+    }
+
+    func showTapPreview(manual: Bool) {
+        guard studio?.audible == false, !active else { return }
+        receivingInput = true
+        showTapHint = true
+        phase = manual ? .hearing : .listening
+        trigger = manual ? .manual : .automatic
+        pose = .listen
     }
 
     func showFailurePreview() {

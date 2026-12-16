@@ -60,6 +60,8 @@ struct LivePacket: Codable, Sendable {
     let payload: Data?
     let milliseconds: Int
     var sequence: Int = 0
+    // Separate from the stream payload. Older peers can ignore this optional field.
+    var diagnostics: Data?
 
     init(_ liveID: UUID, _ event: Event, turn: UUID? = nil, text: String = "",
          payload: Data? = nil, milliseconds: Int = 0, pair: BilingualTranscript? = nil) {
@@ -84,6 +86,7 @@ struct LivePacket: Codable, Sendable {
     var valid: Bool {
         guard sequence >= 0, sequence < 100_000, text.utf8.count <= 9_600,
               event == .interrupt || milliseconds == 0 else { return false }
+        if let diagnostics, (event != .ping && event != .close) || diagnostics.count > 8192 { return false }
         if event != .interpreted && pair != nil { return false }
         if event != .input && event != .output && payload != nil { return false }
         switch event {

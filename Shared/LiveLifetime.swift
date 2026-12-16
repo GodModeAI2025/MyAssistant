@@ -50,3 +50,21 @@ struct LiveInputMode {
         return true
     }
 }
+
+/// A manual turn bypasses only onset and pause detection. The duration limit,
+/// mute, cancellation and connection checks still apply.
+enum LiveTrigger {
+    case automatic, manual, finish
+
+    func starts(strong: Int, speaking: Bool) -> Bool {
+        self == .manual ? !speaking : strong >= (speaking ? 4 : 2)
+    }
+
+    func discardAtLimit(silence: Int) -> Bool {
+        self == .manual || silence < 160
+    }
+
+    func ends(silence: Int, pause: Int) -> Bool {
+        self == .finish || (self == .automatic && silence >= pause)
+    }
+}

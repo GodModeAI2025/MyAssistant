@@ -141,7 +141,7 @@ private final class LiveGraph: @unchecked Sendable {
     private(set) var engine: AVAudioEngine?
     private(set) var player: AVAudioPlayerNode?
     private var installed = false
-    private(set) var echo = false
+    private(set) var input: VoiceTrace.Input?
 
     func open(voiceProcessing: Bool, outputRate: Int, state: CaptureState,
               packets continuation: AsyncThrowingStream<CaptureBlock, Error>.Continuation,
@@ -186,13 +186,20 @@ private final class LiveGraph: @unchecked Sendable {
         graph.prepare()
         guard !request.cancelled else { throw CancellationError() }
         try graph.start()
-        echo = mic.isVoiceProcessingEnabled
+        let kind: VoiceTrace.Input.Kind
+        switch AVAudioSession.sharedInstance().currentRoute.inputs.first?.portType {
+        case .builtInMic: kind = .builtIn
+        case .bluetoothHFP, .bluetoothLE: kind = .bluetooth
+        case nil: kind = .unknown
+        default: kind = .external
+        }
+        input = VoiceTrace.Input(kind: kind, frequency: Int(format.sampleRate), echo: mic.isVoiceProcessingEnabled)
         if request.cancelled { close(); throw CancellationError() }
     }
 
     func setInputMuted(_ muted: Bool) {
         dispatchPrecondition(condition: .onQueue(DeviceLane.queue))
-        if echo { engine?.inputNode.isVoiceProcessingInputMuted = muted }
+        if input?.echo == true { engine?.inputNode.isVoiceProcessingInputMuted = muted }
     }
 
     func close() {
@@ -234,7 +241,8 @@ final class LiveSound {
     private var failure: (@MainActor (String) -> Void)?
     private var binFrames = 0
     private var binPower: Float = 0
-    private(set) var hasEchoControl = false
+    private(set) var inputInfo: VoiceTrace.Input?
+    var hasEchoControl: Bool { inputInfo?.echo == true }
     private(set) var outputPlaying = false
     private var engineChange: NSObjectProtocol?
     private var changeCheck: Task<Void, Never>?
@@ -315,7 +323,7 @@ final class LiveSound {
         opening = nil
         engine = graph
         player = output
-        hasEchoControl = prepared.echo
+        inputInfo = prepared.input
         engineChange = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: graph, queue: nil
         ) { @Sendable [weak self] _ in
@@ -595,7 +603,7 @@ final class LiveSound {
         engine = nil
         player = nil
         cancelOutput()
-        hasEchoControl = false
+        inputInfo = nil
         if let graphOwner {
             self.graphOwner = nil
             DeviceLane.queue.async { graphOwner.close() }

@@ -69,6 +69,18 @@ final class WatchRelay: NSObject, WCSessionDelegate {
         if syncInstaller { installer.sync() }
     }
 
+    // Only the latest technical snapshot survives a lost connection. No audio
+    // or live message is ever queued for later delivery.
+    func publishDiagnosis(_ trace: VoiceTrace) {
+        guard allowed == true, WCSession.isSupported(),
+              WCSession.default.activationState == .activated,
+              let data = try? Wire.pack(trace), data.count <= 8192 else { return }
+        let session = WCSession.default
+        var context = session.applicationContext
+        context["voiceDiagnosis"] = data
+        try? session.updateApplicationContext(context)
+    }
+
     func checkConnection(statusOnly: Bool = false) {
         guard !probing else { return }
         probeConfirmed = false

@@ -122,6 +122,10 @@ final class PhoneRelay: NSObject, WCSessionDelegate {
         if session.activationState == .activated {
             if !session.isPaired || !session.isWatchAppInstalled { live.close() }
             watchModel = session.receivedApplicationContext["watchModel"] as? String ?? ""
+            if enabled, let data = session.receivedApplicationContext["voiceDiagnosis"] as? Data,
+               let trace = VoiceTrace.fromWatch(data) {
+                VoiceHistory.shared.ingest(trace)
+            }
             if sendingModel == nil {
                 sendingModel = session.outstandingFileTransfers.first {
                     $0.file.metadata?["watchModel"] as? String == ModelPackage.current.digest

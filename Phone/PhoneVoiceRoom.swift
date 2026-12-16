@@ -113,7 +113,7 @@ private struct PhoneVoiceStage: View {
     @Environment(\.scenePhase) private var lifecycle
 
     var body: some View {
-        Button(action: call.interrupt) {
+        Button(action: call.tapFigure) {
             let still = reduced || lifecycle != .active
             TimelineView(.animation(minimumInterval: CompanionTiming.active, paused: still)) { tick in
                 let time = max(0, tick.date.timeIntervalSince(call.motionStart))
@@ -127,9 +127,9 @@ private struct PhoneVoiceStage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(call.dialog.interruptible)
-        .accessibilityLabel(call.dialog.interruptible ? "Lumi unterbrechen" : animal.name)
-        .accessibilityHidden(!call.dialog.interruptible)
+        .allowsHitTesting(call.figureAction != nil)
+        .accessibilityLabel(call.figureAction ?? animal.name)
+        .accessibilityHidden(call.figureAction == nil)
     }
 }
 
@@ -272,7 +272,10 @@ private struct PhoneCaptions: View {
                     Text(listeningText)
                         .font(.title3.weight(.semibold))
                 }
-                if call.dialog.interruptible {
+                if call.phase == .listening && !call.muted {
+                    Text("Für einen manuellen Satz auf Lumi tippen, sprechen und erneut tippen.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.75))
+                } else if call.dialog.interruptible {
                     Text(call.echoControl ? "Sprich dazwischen oder tippe auf Lumi." : "Tippe zum Unterbrechen auf Lumi.")
                         .font(.footnote).foregroundStyle(.white.opacity(0.75))
                 }

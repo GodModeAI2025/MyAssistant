@@ -68,6 +68,9 @@ struct LumiRoot: View {
                     if ["pairLayout", "oneWayLayout", "pairBlockedLayout"].contains(route),
                        !studio.audible, env["LUMI_SILENT"] == "1" {
                         studio.showVoice(language: .english)
+                    } else if ["listenLayout", "manualLayout"].contains(route), !studio.audible, env["LUMI_SILENT"] == "1" {
+                        studio.showVoice()
+                        studio.call.showTapPreview(manual: route == "manualLayout")
                     } else if route == "startingLayout", !studio.audible, env["LUMI_SILENT"] == "1" {
                         studio.showVoice()
                         studio.call.showStartingPreview()

@@ -7,7 +7,7 @@ struct VoiceSetupLink: View {
         NavigationLink {
             VoiceSetup(relay: relay)
         } label: {
-            Label("KI-Stimme", systemImage: "waveform.badge.sparkles")
+            Label("KI-Stimme", systemImage: "person.wave.2")
                 .badge(relay.voiceStyle ?? "Aus")
         }
         .accessibilityIdentifier("localVoiceSetup")

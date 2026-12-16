@@ -35,6 +35,9 @@ final class PhoneVoice {
     @ObservationIgnored private var assistant = PhoneAssistant()
     @ObservationIgnored private var response = SpokenResponse()
     @ObservationIgnored private var gate = LiveGate()
+    @ObservationIgnored private var trace: VoiceTrace?
+    private var trigger: LiveTrigger = .automatic
+    private var flatInput = false
     @ObservationIgnored private var hold = 0
     @ObservationIgnored private var retry = false
     @ObservationIgnored private var animal = Companion.bird
@@ -52,13 +55,38 @@ final class PhoneVoice {
     var phase: PhoneDialog.Phase { dialog.phase }
     var mouth: Double { phase == .speaking ? sound.amplitude : 0 }
     var canMute: Bool { active && ![.permission, .starting, .choosing].contains(phase) }
+    var figureAction: String? {
+        if dialog.interruptible { return "Lumi unterbrechen" }
+        guard !muted else { return nil }
+        switch phase {
+        case .listening: return "Satz manuell starten"
+        case .hearing: return "Satz senden"
+        default: return nil
+        }
+    }
+
+    func tapFigure() {
+        guard foreground, figureAction != nil else { return }
+        if dialog.interruptible { interrupt(); return }
+        guard !sound.outputPlaying else { return }
+        if phase == .hearing {
+            trigger = .finish
+            trace?.mark(.submit)
+        } else {
+            gate.clear()
+            trigger = .manual
+            lastExchange = .now
+            trace?.mark(.manual)
+        }
+    }
+
     var status: String {
         switch phase {
         case .idle: "Auf diesem iPhone"
         case .permission: "Freigabe"
         case .starting: "Starte Mikrofon …"
-        case .listening: muted ? "Mikrofon aus" : "Höre zu"
-        case .hearing: "Ganz Ohr"
+        case .listening: muted ? "Mikrofon aus" : flatInput ? "Kein Pegel" : "Höre zu"
+        case .hearing: trigger == .manual ? "Zum Senden tippen" : "Ganz Ohr"
         case .recognizing: "Erkenne"
         case .choosing: "Welche Sprache?"
         case .thinking: language == nil ? "Überlege" : "Übersetze"
@@ -104,6 +132,8 @@ final class PhoneVoice {
             return
         }
         guard dialog.begin(id) else { relay.releasePhone(id); return }
+        trace = VoiceTrace(id: id, device: .phone, mode: language == nil ? .live : .translation)
+        trace?.save(.permission)
         self.device = device
         self.relay = relay
         self.animal = animal
@@ -116,6 +146,7 @@ final class PhoneVoice {
             let granted = await device.authorizeSpeech(needing: needed)
             guard let self, self.dialog.session == id, !Task.isCancelled else { return }
             if !granted {
+                self.trace?.mark(.denied)
                 if device.permission == .notDetermined {
                     self.stop("Freigabe ausstehend. Prüfe die Spracherkennung in Lumi Live.")
                     return
@@ -130,10 +161,12 @@ final class PhoneVoice {
                 self.interpreter = InterpreterInput(other: language.localeID,
                                                     installed: device.speechLanguages.map(\.rawValue))
                 if self.interpreter == .missing {
+                    self.trace?.mark(.blocked)
                     self.stop("Öffne „Übersetzen einrichten“ und lade die Sprachen für das Gespräch.")
                     return
                 }
             } else if !device.speechLanguages.contains(.german) {
+                self.trace?.mark(.blocked)
                 self.stop("Prüfe in Lumi Live die lokale Spracherkennung für Deutsch.")
                 return
             }
@@ -146,6 +179,7 @@ final class PhoneVoice {
             }
             guard self.dialog.session == id, !Task.isCancelled else { return }
             guard allowed else {
+                self.trace?.mark(.denied)
                 self.needsSettings = true
                 self.stop("Erlaube Lumi den Mikrofonzugriff in den iPhone-Einstellungen.")
                 return
@@ -170,6 +204,7 @@ final class PhoneVoice {
 
     private func open(_ id: UUID) async {
         guard foreground, dialog.session == id else { return }
+        trace?.save(retry ? .plain : .echo)
         lastStep = retry ? "Mikrofon ohne Echofilter" : "iPhone-Mikrofon"
         changed = .now
         lastSignal = .now
@@ -183,16 +218,22 @@ final class PhoneVoice {
                 self.observe(frame, power: power, session: id)
             } configurationChanged: { [weak self] in
                 guard let self, self.dialog.session == id else { return }
+                self.trace?.mark(.routeChange)
                 self.recover(id, "Der Tonweg hat gewechselt. Bitte starte erneut.")
             } onFailure: { [weak self] issue in
-                if self?.dialog.session == id { self?.stop(issue) }
+                if self?.dialog.session == id {
+                    self?.trace?.mark(.captureError)
+                    self?.stop(issue)
+                }
             }
             guard dialog.session == id, !Task.isCancelled else { return }
             if relay?.voiceStyle != nil { Task { await NeuralVoice.shared.prepare() } }
             echoControl = sound.hasEchoControl
+            trace?.input = sound.inputInfo
             startTask = nil
         } catch {
             guard dialog.session == id, !Task.isCancelled else { return }
+            trace?.mark(error is StartupTimeout ? .timeout : .captureError, code: (error as NSError).code)
             if error is StartupTimeout { stop("Der Mikrofonstart dauert zu lange. Bitte versuche es erneut."); return }
             recover(id, "Das iPhone-Mikrofon konnte nicht starten (AV \((error as NSError).code)).")
         }
@@ -201,6 +242,9 @@ final class PhoneVoice {
     private func recover(_ id: UUID, _ message: String) {
         guard !retry, foreground, phase == .starting else { stop(message); return }
         retry = true
+        trace?.mark(.retry)
+        trace?.signal = VoiceSignal()
+        gate = LiveGate()
         sound.stop()
         startTask?.cancel()
         lastSignal = .now
@@ -212,10 +256,13 @@ final class PhoneVoice {
 
     private func startTimer(_ id: UUID) {
         timer = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, self.dialog.session == id else { return }
+                tick += 1
                 self.check(id)
+                if tick.isMultiple(of: 3) { self.trace?.save() }
             }
         }
     }
@@ -227,12 +274,23 @@ final class PhoneVoice {
         if started.duration(to: now) >= LiveRoute.local.maximumDuration {
             stop(LiveRoute.local.timeLimitMessage, problem: false)
         } else if !muted && choices == nil && lastSignal.duration(to: now) > .seconds(5) {
+            trace?.mark(.noInput)
             recover(id, "Das Mikrofon liefert kein Signal. Prüfe das angeschlossene Audiogerät.")
         } else if phase == .listening || phase == .choosing {
+            if phase == .listening, !muted, !flatInput, trigger == .automatic, let signal = trace?.signal, signal.flat {
+                trace?.mark(.flat)
+                if signal.flatFromStart, !retry, echoControl, dialog.reopenInput(id) {
+                    recover(id, "Das Mikrofon liefert keinen Pegel.")
+                    return
+                }
+                flatInput = true
+            }
             if lastExchange.duration(to: now) > .seconds(60) {
+                trace?.mark(.idle)
                 stop("Eine Minute Pause. Mikrofon aus.", problem: false)
             }
         } else if changed.duration(to: now) > .seconds(phase == .recognizing ? 22 : 65) {
+            trace?.mark(.timeout)
             stop("Das dauert zu lange. Bitte starte das Gespräch erneut.")
         }
     }
@@ -241,6 +299,8 @@ final class PhoneVoice {
         lastSignal = .now
         if phase == .starting {
             dialog.ready(session)
+            trace?.mark(.input)
+            trace?.save(.listening)
             lastStep = "Mikrofon aktiv"
             lastExchange = .now
             animate(.listen)
@@ -253,27 +313,42 @@ final class PhoneVoice {
         }
         if hold > 0 { hold -= 1; return }
         if phase == .hearing || phase == .listening {
+            trace?.signal.observe(power: power, threshold: gate.threshold)
+            if flatInput && power > -100 {
+                flatInput = false
+                trace?.mark(.input)
+            }
             let next = min(1, max(0, (power + 54) / 44))
             if abs(next - level) > 0.04 { level = level * 0.46 + next * 0.54 }
         }
-        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause)
+        let event = gate.update(frame, power: power, speaking: sound.outputPlaying, pause: pause, trigger: trigger)
         if event.starts { beginTurn() }
         guard let id = dialog.turn, phase == .hearing else { return }
-        if event.cutShort { resume(id, message: "Bitte sprich in kürzeren Abschnitten."); return }
+        if event.cutShort {
+            trace?.mark(.discarded)
+            resume(id, message: "Bitte sprich in kürzeren Abschnitten.")
+            return
+        }
         do {
             if let data = event.send { try recognition?.append(data) }
             if event.ends, dialog.commit(id) {
+                trigger = .automatic
+                trace?.save(.commit)
                 changed = .now
                 lastStep = "Sprache erkennen"
                 level = 0
                 recognition?.commit()
             }
-        } catch { stop(error.localizedDescription) }
+        } catch {
+            trace?.mark(.recognitionError, code: (error as NSError).code)
+            stop(error.localizedDescription)
+        }
     }
 
     private func beginTurn() {
         let id = UUID()
         guard dialog.beginTurn(id) else { return }
+        trace?.save(.onset)
         discardWork()
         inputText = ""
         answerText = ""
@@ -290,19 +365,27 @@ final class PhoneVoice {
             let locale = language.map { interpreter.oneWayLocale(other: $0.localeID) ?? $0.localeID } ?? "de-DE"
             recognition = try LiveUtterance(turn: id, language: locale,
                                             interpreting: language != nil && interpreter == .automatic,
-                                            dictation: device?.dictationLocales ?? [:]) { [weak self] event, text, pair in
+                                            dictation: device?.dictationLocales ?? [:], diagnose: { [weak self] step, code in
+                guard let self, self.dialog.turn == id else { return }
+                self.trace?.mark(step, code: code)
+            }) { [weak self] event, text, pair in
                 guard let self, self.dialog.turn == id else { return }
                 self.receive(id, event, text, pair)
             }
-        } catch { stop(error.localizedDescription) }
+        } catch {
+            trace?.mark(.recognitionError, code: (error as NSError).code)
+            stop(error.localizedDescription)
+        }
     }
 
     private func receive(_ id: UUID, _ event: LivePacket.Event, _ text: String, _ pair: BilingualTranscript?) {
         if event == .partial, phase == .hearing {
+            trace?.save(.partial)
             if language == nil { pause = LivePhrasing.pauseMilliseconds(text, preference: preference) }
             return
         }
         guard phase == .recognizing else { return }
+        trace?.mark(event == .problem ? .recognitionError : event == .empty ? .empty : .recognized)
         recognition = nil
         switch event {
         case .recognized where language == nil:
@@ -356,6 +439,7 @@ final class PhoneVoice {
         guard let device else { stop("Bitte öffne Lumi erneut."); return }
         let performance = language == nil ? Performance.requested(by: text) : nil
         guard dialog.answer(id, showing: performance != nil) else { return }
+        trace?.save(.thinking)
         inputText = text
         changed = .now
         lastStep = language == nil ? "Satz erkannt" : "Übersetzen"
@@ -420,6 +504,7 @@ final class PhoneVoice {
                 guard let self, self.dialog.turn == id else { return }
                 self.activeVoice = voice
                 self.dialog.speaking(id)
+                self.trace?.save(.speaking)
                 self.level = 0
                 self.lastStep = "Antwort"
                 self.changed = .now
@@ -449,7 +534,11 @@ final class PhoneVoice {
     }
 
     private func resume(_ id: UUID, completed: Bool = false, message: String? = nil) {
+        let played = phase == .speaking && completed
         guard dialog.resume(id, completed: completed) else { return }
+        trigger = .automatic
+        if played { trace?.mark(.played) }
+        trace?.save(.listening)
         discardWork()
         gate.clear()
         if completed || message == nil { lastExchange = .now }
@@ -462,6 +551,7 @@ final class PhoneVoice {
 
     func interrupt() {
         guard dialog.interruptible, let id = dialog.turn else { return }
+        trace?.mark(.interrupt)
         if phase == .speaking { hold = 5 }
         resume(id)
     }
@@ -477,6 +567,9 @@ final class PhoneVoice {
         level = 0
         lastExchange = .now
         lastSignal = .now
+        trigger = .automatic
+        flatInput = false
+        trace?.save(muted ? .muted : .resumed)
         sound.muteInput(muted)
         if phase == .listening { animate(muted ? .idle : .listen) }
     }
@@ -485,6 +578,11 @@ final class PhoneVoice {
 
     func stop(_ message: String, problem: Bool = true) {
         guard let id = dialog.session else { return }
+        if problem { trace?.mark(.failure) }
+        trace?.save(.ended)
+        trace = nil
+        trigger = .automatic
+        flatInput = false
         dialog.end()
         activeVoice = nil
         timer?.cancel()

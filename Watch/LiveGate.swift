@@ -28,9 +28,11 @@ struct LiveGate {
         listening = false
     }
 
-    mutating func update(_ frame: Data, power: Double, speaking: Bool, pause: Int) -> Update {
+    var threshold: Double { min(-29, max(-48, noise + 11)) }
+
+    mutating func update(_ frame: Data, power: Double, speaking: Bool, pause: Int,
+                         trigger: LiveTrigger = .automatic) -> Update {
         var event = Update()
-        let threshold = min(-29, max(-48, noise + 11))
         if !listening {
             leading.append(frame)
             if leading.count > 6 { leading.removeFirst() }
@@ -40,7 +42,7 @@ struct LiveGate {
                 strong = 0
                 if !speaking { noise += (max(-74, power) - noise) * 0.1 }
             }
-            guard strong >= (speaking ? 4 : 2) else { return event }
+            guard trigger.starts(strong: strong, speaking: speaking) else { return event }
             listening = true
             event.starts = true
             for slice in leading { pending.append(slice) }
@@ -51,13 +53,13 @@ struct LiveGate {
             duration += 40
             silence = power >= threshold - 5 ? 0 : silence + 40
         }
-        if duration >= 24_000 && silence < 160 {
+        if duration >= 24_000 && trigger.discardAtLimit(silence: silence) {
             // Do not commit half of a sentence as a list-changing command.
             event.cutShort = true
             clear()
             return event
         }
-        event.ends = silence >= pause || duration >= 24_000
+        event.ends = trigger.ends(silence: silence, pause: pause) || duration >= 24_000
         event.trailing = silence
         if pending.count >= frame.count * 3 || event.ends {
             event.send = pending

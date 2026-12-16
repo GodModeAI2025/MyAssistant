@@ -1,6 +1,26 @@
 # Lumi 0.3.0 · Prüfstand vom 16. Dezember 2026
 
+## Build 15 auf dem Mac
+
+**Prüfgrenze.** Die Gerätetests verwendeten feste Anzeigestände, die Logiktests Zeitpunkte, Zähler und Steuernachrichten. Mikrofon, Sprachsynthese, Spracherkennung und Wiedergabe blieben aus. Wie zuverlässig ein reales Gerätepaar Sprache erkennt, wann die Watch den Bericht zustellt und wie die Stimme klingt, ist offen.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Swift und Xcode | Je 128 Tests in 21 Testsuiten im Debug- und Release-Lauf bestanden. Der Release-Lauf nutzte einen frischen Git-Export. Die Audiosuite blieb in beiden Läufen ausgeschlossen. Beide Simulatorziele über Xcode-MCP gebaut. |
+| [Signiertes Archiv](../Tools/check-archive.py) | iPhone, Watch und Komplikation tragen 0.3.0 (15). Watch-App vor der gerätespezifischen Verkleinerung mit 70.711.911 Bytes. Beide Watch-Architekturen, Signaturen, Modellpakete, Berechtigungstexte und je 2.304 Bilder in den drei Bewegungsordnern geprüft. |
+| [Sprachdiagnose](LIVE.md#sprachdiagnose) | Das iPhone zeigt den letzten Versuch, unterscheidet leise Eingaben, fehlende Daten, Nullpegel und Erkennungsfehler. Der Bericht hält die Schritte der beiden Geräte getrennt. Nur zugelassene Werte werden übernommen. |
+| [Logiktests](../Tests/VoiceDiagnosticsTests.swift) | Begrenzung auf vier Versuche und 32 Schritte je Gerät, verspätete Meldungen, leicht abweichende Geräteuhren, Wiederöffnen nach dem Löschen, neuester Satz nach älterer Wiedergabe und Schutz vor fremden Feldern geprüft. |
+| [Steuernachrichten](../Tools/CheckLiveControl.swift) | 20 Nachrichtenwechsel ohne Spracherkennung oder externe Dienste. Ein gültiger Bericht im bestehenden Kontrollpaket wird zugeordnet. Ein Bericht aus einer fremden Sitzung wird ignoriert. |
+| [Watch-Start](../Tools/CheckWatchStart.swift) | Elf Situationen mit Ersatzobjekten geprüft. Dazu gehören Abbruch, ausbleibende Rückmeldung, erneuter Start und späte Rückmeldungen. |
+| iPhone 18 Pro Max im Simulator | Auf der Startseite ist „Sprachdiagnose“ direkt sichtbar. Technische Details auf- und zugeklappt, isoliertes Beispiel gelöscht, beim erneuten Öffnen weiterhin leer. Kopieren und Teilen waren als Bedienelemente sichtbar und wurden nicht ausgeführt. |
+| Watch SE 3, 40 mm im Simulator | „Sprich oder tippe“ und „Tippen zum Senden“ einzeilig und vollständig. Die Figur trägt die zugänglichen Bezeichnungen „Satz manuell starten“ und „Satz senden“. |
+| Werkzeuge | Zehn Diensttests, JavaScript-Syntax, interne Verweise und 169 WebP-Dateien geprüft. |
+
+Die Diagnoseansicht lässt sich mit `LUMI_SILENT=1` und `LUMI_PHONE_LAYOUT=diagnosis` im Debug-Simulator nachstellen. Für die Watch gibt es bei stummer Vorschau `LUMI_EXAMPLE=listenLayout` und `LUMI_EXAMPLE=manualLayout`. Die Freigabeprüfung schließt diese Schalter im Archiv aus.
+
 ## Build 14 auf dem Mac
+
+[Frühere iPhone-Startseite](Simulator/iphone-home-14.png)
 
 **Ohne Ton geprüft.** Die Tests haben weder Mikrofon und Spracherkennung noch Sprachsynthese, Wiedergabe oder externe KI-Anbieter gestartet. Die KI-Stimme wurde im Simulator nicht freigeschaltet. Für eine Bewertung von Klang, Latenz, Echo und Erkennung braucht es das echte Gerätepaar. Die Übersetzung freier Sätze mit den Apple-Sprachpaketen ist ebenfalls offen.
 
@@ -112,7 +132,7 @@ mkdir -p .build
 swiftc -parse-as-library -swift-version 6 -O Phone/PhoneLive.swift \
     Shared/BilingualTranscript.swift Shared/LiveLifetime.swift Shared/LiveProtocol.swift \
     Shared/VoiceProtocol.swift Shared/VoiceText.swift Shared/OfflineLocale.swift \
-    Shared/LocalLiveReply.swift Shared/Relay.swift Tools/CheckLiveControl.swift \
+    Shared/VoiceDiagnostics.swift Shared/LocalLiveReply.swift Shared/Relay.swift Tools/CheckLiveControl.swift \
     -o .build/CheckLiveControl
 .build/CheckLiveControl
 ```

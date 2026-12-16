@@ -20,6 +20,7 @@ final class OnDevice {
 @MainActor
 final class LiveUtterance {
     init(turn: UUID, language: String, interpreting: Bool, dictation: [String: Locale],
+         diagnose: @escaping RecognitionDiagnostic,
          send: @escaping @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void) throws {
         fatalError("Control messages must not open a recognizer")
     }
@@ -55,9 +56,10 @@ struct CheckLiveControl {
         let device = OnDevice()
 
         func send(_ event: LivePacket.Event, _ id: UUID, _ number: Int = 0,
-                  text: String = "", enabled: Bool = true, onPhone: Bool = false) throws -> LivePacket.Event? {
+                  diagnostics: Data? = nil, text: String = "", enabled: Bool = true, onPhone: Bool = false) throws -> LivePacket.Event? {
             var packet = LivePacket(id, event, text: text)
             packet.sequence = number
+            packet.diagnostics = diagnostics
             precondition(packet.valid && !packet.addressedToWatch && LiveRoute.local.allows(packet))
             let received = try Wire.unpack(LivePacket.self, Wire.pack(packet))
             var answers = [Data]()
@@ -88,7 +90,11 @@ struct CheckLiveControl {
         precondition(start == .ready && phone.localID == id)
         let checkDuringCall = try send(.check, UUID())
         precondition(checkDuringCall == .ready && phone.localID == id)
-        let heartbeat = try send(.ping, id, 1)
+        var trace = VoiceTrace(id: id, device: .watch, mode: .live)
+        trace.mark(.listening)
+        let heartbeat = try send(.ping, id, 1, diagnostics: Wire.pack(trace))
+        let log = VoiceHistory.shared
+        precondition(log.attempts.first(where: { $0.id == id })?.traces.count == 2)
         precondition(heartbeat == nil && phone.localID == id)
         let missing = try send(.ping, id, 3)
         precondition(missing == .problem && phone.localID == nil)
@@ -102,7 +108,9 @@ struct CheckLiveControl {
             let direction = UUID()
             let activated = try send(.local, direction, text: locale!)
             precondition(activated == .ready && phone.localID == direction)
-            let closed = try send(.close, direction, 1)
+            // A delayed report for an old call must not affect a newer one.
+            let closed = try send(.close, direction, 1, diagnostics: Wire.pack(trace))
+            precondition(log.attempts.first(where: { $0.id == direction })?.traces.count == 1)
             precondition(closed == nil && phone.localID == nil)
         }
         device.speechLanguages = [.german, .english]

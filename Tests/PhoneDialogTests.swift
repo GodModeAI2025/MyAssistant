@@ -14,6 +14,23 @@ struct PhoneDialogTests {
         return flow
     }
 
+    @Test func restartingBeforeTheFirstTurnPreservesConsentAndCannotInterruptSpeech() throws {
+        var flow = started()
+        let id = try #require(flow.session)
+        #expect(flow.reopenInput(UUID()) == false)
+        #expect(flow.reopenInput(id) == true)
+        #expect(flow.phase == .starting && flow.session == id)
+        #expect(flow.reopenInput(id) == false)
+        flow.ready(id)
+        #expect(flow.toggleMute() == false)
+        #expect(flow.reopenInput(id) == false)
+        #expect(flow.toggleMute() == false)
+        #expect(flow.beginTurn(UUID()) == true)
+        #expect(flow.reopenInput(id) == false)
+        flow.end()
+        #expect(flow.reopenInput(id) == false)
+    }
+
     @Test func consentAppliesOnlyToTheSameVisibleSession() {
         let one = UUID(), two = UUID()
         var flow = PhoneDialog()

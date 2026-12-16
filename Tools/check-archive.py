@@ -154,6 +154,7 @@ for bundle, source in [(phone, 'Phone'), (watch, 'Watch')]:
         require(all(item.get('NSPrivacyCollectedDataTypeTracking') is False for item in disclosures),
                 'unexpected tracking use')
 require(b'LUMI_SILENT' not in watch_binary and b'sampleListening' not in watch_binary
+        and b'listenLayout' not in watch_binary and b'manualLayout' not in watch_binary
         and b'failureLayout' not in watch_binary and b'startingLayout' not in watch_binary
         and b'sentenceLayout' not in watch_binary and b'oneWayLayout' not in watch_binary
         and b'pairLayout' not in watch_binary and b'pairBlockedLayout' not in watch_binary,

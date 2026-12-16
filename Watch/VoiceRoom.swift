@@ -203,7 +203,7 @@ private struct LiveStart: View {
                 Text("Gespräch")
             } footer: {
                 if localIssue == nil {
-                    Text("Sprich, sobald „Sprich einfach“ erscheint. Das iPhone erkennt die Sprache, auch beim KI-Modell „Watch“. Die rote Taste beendet Live.")
+                    Text("Sprich einfach los. Wenn Lumi nicht reagiert, tippe auf die Figur, sprich und tippe erneut. Die rote Taste beendet Live.")
                 }
             }
             if let language = call.language {
@@ -372,7 +372,7 @@ private struct LiveStage: View {
                         .accessibilityLabel("Satz verwerfen und neu sprechen")
                 } else {
                     Button {
-                        if call.responseActive { call.interrupt() }
+                        call.tapFigure()
                     } label: {
                         LiveAnimal(call: call, animal: animal)
                             .frame(maxWidth: .infinity)
@@ -380,9 +380,9 @@ private struct LiveStage: View {
                     }
                     .buttonStyle(.plain)
                     .frame(height: room * 0.54)
-                    .accessibilityLabel(call.responseActive ? "Antwort unterbrechen" : call.label)
+                    .accessibilityLabel(call.figureAction ?? call.label)
                     .accessibilityIdentifier("interruptLive")
-                    .accessibilityHidden(!call.responseActive)
+                    .accessibilityHidden(call.figureAction == nil)
                     if hasText {
                         ScrollView {
                             Text(verbatim: call.caption)

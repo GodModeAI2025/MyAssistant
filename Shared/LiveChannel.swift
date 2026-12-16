@@ -14,6 +14,7 @@ final class LiveChannel {
     private var latestPartial = -1
     private let localReply: @MainActor (LivePacket) -> Void
     private var failed = false
+    private(set) var errorCode: Int?
     private let onFailure: @MainActor (String) -> Void
 
     init(id: UUID, route: LiveRoute, localReply: @escaping @MainActor (LivePacket) -> Void = { _ in },
@@ -44,12 +45,13 @@ final class LiveChannel {
     }
 
     func post(_ event: LivePacket.Event, turn: UUID? = nil, text: String = "",
-              payload: Data? = nil, milliseconds: Int = 0, pair: BilingualTranscript? = nil) {
+              payload: Data? = nil, milliseconds: Int = 0, pair: BilingualTranscript? = nil, diagnostics: Data? = nil) {
         guard !failed else { return }
         var packet = LivePacket(id, event, turn: turn, text: text,
                                 payload: payload, milliseconds: milliseconds, pair: pair)
         let number = sent
         packet.sequence = number
+        if let diagnostics, diagnostics.count <= 8192 { packet.diagnostics = diagnostics }
         guard packet.valid, route.allows(packet), let bytes = try? Wire.pack(packet) else {
             fail("Die Geräte verwenden unterschiedliche Versionen. Bitte aktualisiere Lumi.")
             return
@@ -84,6 +86,7 @@ final class LiveChannel {
             let code = (error as NSError).code
             Task { @MainActor in
                 guard let self, self.deadlines.removeValue(forKey: number) != nil else { return }
+                self.errorCode = code
                 let step = switch event {
                 case .local, .interpret, .openAI: "Start"
                 case .input: "Übertragung"

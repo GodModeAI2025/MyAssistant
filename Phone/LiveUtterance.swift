@@ -10,6 +10,7 @@ final class LiveUtterance {
     private let primary: String
     private var retried = false
     private let dictation: [String: Locale]
+    private let diagnose: RecognitionDiagnostic
     private var analysis: Task<Void, Never>?
     private let send: @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void
     private var recognition: LiveRecognition?
@@ -18,15 +19,17 @@ final class LiveUtterance {
     private var stopped = false
 
     init(turn: UUID, language: String, interpreting: Bool, dictation: [String: Locale],
+         diagnose: @escaping RecognitionDiagnostic,
          send: @escaping @MainActor (LivePacket.Event, String, BilingualTranscript?) -> Void) throws {
         self.turn = turn
+        self.diagnose = diagnose
         self.dictation = dictation
         self.other = interpreting ? language : nil
         self.primary = interpreting ? "de-DE" : language
         self.send = send
         do {
             recognition = try LiveRecognition(language: primary,
-                                              streaming: !interpreting) { [weak self] event, text, candidate in
+                                              streaming: !interpreting, diagnose: diagnose) { [weak self] event, text, candidate in
                 guard let self, !self.stopped else { return }
                 if event == .partial { self.send(event, text, nil); return }
                 self.recognition = nil
@@ -74,6 +77,7 @@ final class LiveUtterance {
     private func retryCompleteSentence() {
         guard committed, !retried, !stopped else { return }
         retried = true
+        diagnose(.retrySpeech, nil)
         if let locale = dictation[primary] {
             analyze(locale) { [weak self] value in
                 self?.finishPrimary(value == nil ? .empty : .recognized, value?.text ?? "", value)
@@ -81,7 +85,7 @@ final class LiveUtterance {
             return
         }
         do {
-            let retry = try LiveRecognition(language: primary, streaming: false) { [weak self] event, text, candidate in
+            let retry = try LiveRecognition(language: primary, streaming: false, diagnose: diagnose) { [weak self] event, text, candidate in
                 guard let self, !self.stopped else { return }
                 self.finishPrimary(event, text, candidate)
             }
@@ -117,7 +121,7 @@ final class LiveUtterance {
             else { self.send(.empty, "", nil) }
         }
         do {
-            let second = try LiveRecognition(language: other, streaming: false) { [weak self] event, text, candidate in
+            let second = try LiveRecognition(language: other, streaming: false, diagnose: diagnose) { [weak self] event, text, candidate in
                 guard let self, !self.stopped else { return }
                 if event == .problem {
                     if let locale = self.dictation[other] { self.analyze(locale, finish: finish) }
@@ -135,6 +139,7 @@ final class LiveUtterance {
         guard !stopped, committed, analysis == nil else { return }
         recognition?.cancel()
         recognition = nil
+        diagnose(.dictation, nil)
         let sentence = replay
         analysis = Task { [weak self] in
             do {
@@ -146,6 +151,7 @@ final class LiveUtterance {
                 guard let self, !self.stopped, !Task.isCancelled else { return }
                 self.analysis = nil
                 self.replay = Data()
+                self.diagnose(.speechCode, (error as NSError).code)
                 let issue = (error as? RelayFailure)?.message ??
                     "Lokales Diktat (Code \((error as NSError).code)). Prüfe die Sprache in Lumi auf dem iPhone."
                 self.send(.problem, issue, nil)

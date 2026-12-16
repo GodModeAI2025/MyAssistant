@@ -13,6 +13,7 @@ final class PhoneLive {
     }
     private(set) var status = ""
     @ObservationIgnored private var current: UUID?
+    @ObservationIgnored private var trace: VoiceTrace?
     @ObservationIgnored private var channel: LiveChannel?
     @ObservationIgnored private var localSequence: LiveSequence?
     @ObservationIgnored private var recognition: LiveUtterance?
@@ -45,6 +46,10 @@ final class PhoneLive {
             guard packet.sequence == 0, current != id, !recent.contains(id) else { reply(Data([0])); return }
             close()
             current = id
+            if enabled {
+                let mode: VoiceTrace.Mode = packet.event == .openAI ? .cloud : packet.event == .interpret ? .translation : .live
+                trace = VoiceTrace(id: id, device: .relay, mode: mode)
+            }
             if packet.event != .openAI {
                 localSequence = LiveSequence(id)
                 guard localSequence?.receive(packet) == .accept else { close(); reply(Data()); return }
@@ -59,6 +64,7 @@ final class PhoneLive {
                 let ready = device.speechLanguages.map(\.rawValue)
                 if let missing = needed.first(where: { !ready.contains($0) }) {
                     let language = PhoneLanguage(rawValue: missing)?.name ?? missing
+                    trace?.mark(.blocked)
                     reject(packet, "Öffne Lumi Live auf dem iPhone und prüfe die Spracherkennung für \(language).", reply)
                     return
                 }
@@ -66,6 +72,7 @@ final class PhoneLive {
                 route = .local
                 status = "Verbunden. Warte auf Sprache von der Watch."
                 startDeadline(id)
+                trace?.save(.ready)
                 reply(LocalLiveReply.pack(for: packet, event: .ready))
                 return
             }
@@ -77,6 +84,7 @@ final class PhoneLive {
             reply(Data([1]))
             guard enabled, allowOpenAI else { close("Gib OpenAI Live in Lumi auf dem iPhone frei."); return }
             route = .openAI
+            trace?.save(.connecting)
             startDeadline(id)
             let socket = RealtimeConnection(animal: packet.text, channel: link) { [weak self] message in
                 if self?.current == id { self?.close(message) }
@@ -93,17 +101,28 @@ final class PhoneLive {
                 reject(packet, enabled ? "Daten fehlen. Starte Live auf der Uhr neu." : "Die Watch-Verbindung ist aus.", reply)
                 return
             }
+            receiveDiagnostics(packet)
             receiveLocal(packet, reply: reply)
             return
         }
         guard let channel, channel.take(packet) else { reply(Data([0])); return }
         reply(Data([1]))
         guard enabled, allowOpenAI else { close("Zugriff auf dem iPhone beendet."); return }
+        receiveDiagnostics(packet)
         if packet.event == .close { close(); return }
         if packet.event == .ping { return }
         do { try remote?.accept(packet) }
         catch let failure as RelayFailure { close(failure.message) }
         catch { close("Die Live-Eingabe konnte nicht verarbeitet werden.") }
+    }
+
+    private func receiveDiagnostics(_ packet: LivePacket) {
+        if packet.event == .input { trace?.packets += 1 }
+        guard packet.event == .ping || packet.event == .close else { return }
+        if let data = packet.diagnostics, let watch = VoiceTrace.fromWatch(data, id: packet.liveID) {
+            VoiceHistory.shared.ingest(watch)
+        }
+        if packet.event == .ping { trace?.save() }
     }
 
     private func receiveLocal(_ packet: LivePacket, reply: @escaping (Data) -> Void) {
@@ -113,7 +132,7 @@ final class PhoneLive {
             close()
             reply(Data([1]))
         case .discard:
-            if result?.turn == packet.turn { discardTurn() }
+            if result?.turn == packet.turn { trace?.save(.discarded); discardTurn() }
             reply(Data([1]))
         case .input:
             guard let turn = packet.turn, let payload = packet.payload, packet.text == locale else {
@@ -123,14 +142,20 @@ final class PhoneLive {
             do {
                 if result?.turn != turn {
                     discardTurn()
+                    trace?.save(.received)
                     status = "Sprache von der Watch empfangen."
                     let destination = LocalTurnReply(turn: turn)
                     result = destination
                     recognition = try LiveUtterance(turn: turn, language: packet.text, interpreting: interpreting,
-                                                    dictation: dictation) {
+                                                    dictation: dictation, diagnose: { [weak self] step, code in
+                        guard let self, self.result?.turn == turn else { return }
+                        self.trace?.mark(step, code: code)
+                    }) {
                         [weak self, weak destination] event, text, pair in
                         guard let self, let destination, self.result === destination else { return }
-                        if event != .partial {
+                        if event == .partial { self.trace?.save(.partial) }
+                        else {
+                            self.trace?.save(event == .problem ? .recognitionError : event == .empty ? .empty : .recognized)
                             self.recognition = nil
                             switch event {
                             case .problem: self.status = text
@@ -144,10 +169,12 @@ final class PhoneLive {
                 if result?.accepting == true { try recognition?.append(payload) }
                 reply(result?.receipt(for: packet) ?? Data([1]))
             } catch {
+                trace?.mark(.recognitionError, code: (error as NSError).code)
                 reject(packet, error.localizedDescription, reply)
             }
         case .commit:
             guard let result, result.turn == packet.turn else {
+                trace?.save(.empty)
                 reply(LocalLiveReply.pack(for: packet, event: .empty))
                 return
             }
@@ -155,6 +182,7 @@ final class PhoneLive {
             let finish = result.accepting
             result.commit(packet, reply: reply)
             if finish {
+                trace?.save(.commit)
                 status = "Werte den Satz lokal aus."
                 recognition?.commit()
             }
@@ -189,6 +217,7 @@ final class PhoneLive {
                 }
                 let reverseLost = self.route == .openAI && self.channel?.healthy != true
                 if reverseLost || self.lastPacket.duration(to: .now) > .seconds(12) {
+                    self.trace?.mark(.connectionLost)
                     self.close("Keine Rückmeldung der Watch. Starte Live erneut.")
                     return
                 }
@@ -197,6 +226,9 @@ final class PhoneLive {
     }
 
     func close(_ message: String? = nil) {
+        if message != nil { trace?.mark(.failure) }
+        trace?.save(.ended)
+        trace = nil
         if let current { recent = Array((recent + [current]).suffix(8)) }
         current = nil
         let detail = message.map { String($0.prefix(240)) }

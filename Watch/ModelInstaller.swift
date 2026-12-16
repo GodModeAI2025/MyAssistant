@@ -47,7 +47,9 @@ final class ModelInstaller {
         }
         let state = ready ? package.digest : (WatchWeights.supported ? "missing" : "unsupported")
         if session.applicationContext["watchModel"] as? String != state {
-            try? session.updateApplicationContext(["watchModel": state])
+            var context = session.applicationContext
+            context["watchModel"] = state
+            try? session.updateApplicationContext(context)
         }
     }
 

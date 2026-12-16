@@ -54,12 +54,15 @@ final class LiveRecognition {
     private var stopped = false
     private let send: @MainActor (LivePacket.Event, String, RecognitionCandidate?) -> Void
 
-    init(language: String, streaming: Bool,
+    private let diagnose: RecognitionDiagnostic
+
+    init(language: String, streaming: Bool, diagnose: @escaping RecognitionDiagnostic,
          send: @escaping @MainActor (LivePacket.Event, String, RecognitionCandidate?) -> Void) throws {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized,
               let recognizer = OnDevice.recognizer(for: language) else {
             throw RelayFailure("Erlaube die lokale Spracherkennung für \(language) auf deinem iPhone.")
         }
+        self.diagnose = diagnose
         self.recognizer = recognizer
         self.language = language
         self.send = send
@@ -135,6 +138,7 @@ final class LiveRecognition {
             final = candidate
             if ended { deliver(candidate) }
         } else if let error {
+            diagnose(.speechCode, error.code)
             if error.noWords, draft.isEmpty { finish(.empty, "") }
             else { finish(.problem, error.description(for: language)) }
         } else if missing {
